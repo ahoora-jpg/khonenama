@@ -10,6 +10,7 @@ import { getAiSearchContent } from "@/lib/ai-search-content";
 import { guides } from "@/lib/guides";
 import { contentPaths } from "@/lib/content-paths";
 import { listPublishedBusinesses } from "@/lib/server/public-businesses";
+import { PAID_PLANS_PUBLICLY_VISIBLE } from "@/lib/public-plan-availability";
 import { nationalDiscoveryCitiesForCategory, nationalDiscoveryPath } from "@/lib/national-discovery";
 import { getCategoryVisual, getGuideVisual } from "@/lib/visuals";
 import { ArrowUpLeft, BadgeCheck, BookOpen, BriefcaseBusiness, Calculator, Crown, MapPin, Star } from "lucide-react";
@@ -361,10 +362,10 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                       <div className="business-title-row">
                         <h3>{business.name}</h3>
                         {business.verified && <BadgeCheck size={18} className="verified-icon" />}
-                        {business.planCode === "pro" && (
+                        {PAID_PLANS_PUBLICLY_VISIBLE && business.planCode === "pro" && (
                           <span className="plan-listing-badge is-pro"><BriefcaseBusiness size={13} /> حرفه‌ای</span>
                         )}
-                        {business.planCode === "premium" && (
+                        {PAID_PLANS_PUBLICLY_VISIBLE && business.planCode === "premium" && (
                           <span className="plan-listing-badge is-premium"><Crown size={13} /> اشتراک ویژه</span>
                         )}
                       </div>

@@ -4,6 +4,7 @@ import Footer from "@/components/Footer";
 import { getAiSearchContent } from "@/lib/ai-search-content";
 import { listPublishedBusinesses } from "@/lib/server/public-businesses";
 import { getLocalVisual } from "@/lib/visuals";
+import { PAID_PLANS_PUBLICLY_VISIBLE } from "@/lib/public-plan-availability";
 import { ArrowUpLeft, BadgeCheck, BriefcaseBusiness, Crown, MapPin, Star } from "lucide-react";
 import SellerInvitation from "@/components/SellerInvitation";
 
@@ -416,10 +417,10 @@ export default async function LocalSeoLanding({
                       <div className="business-title-row">
                         <h3>{business.name}</h3>
                         {business.verified && <BadgeCheck size={18} className="verified-icon" />}
-                        {business.planCode === "pro" && (
+                        {PAID_PLANS_PUBLICLY_VISIBLE && business.planCode === "pro" && (
                           <span className="plan-listing-badge is-pro"><BriefcaseBusiness size={12} /> حرفه‌ای</span>
                         )}
-                        {business.planCode === "premium" && (
+                        {PAID_PLANS_PUBLICLY_VISIBLE && business.planCode === "premium" && (
                           <span className="plan-listing-badge is-premium"><Crown size={12} /> ویژه</span>
                         )}
                       </div>

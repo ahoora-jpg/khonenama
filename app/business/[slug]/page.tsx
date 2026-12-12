@@ -18,6 +18,7 @@ import PublicCampaigns from "@/components/PublicCampaigns";
 import BusinessReviews from "@/components/BusinessReviews";
 import { businesses as demoBusinesses, getBusiness } from "@/lib/demo-data";
 import { getPublishedBusiness, getBusinessSlugRedirect, isInternalTestBusinessSlug, listPublishedBusinesses } from "@/lib/server/public-businesses";
+import { PAID_PLANS_PUBLICLY_VISIBLE } from "@/lib/public-plan-availability";
 import { BadgeCheck, BriefcaseBusiness, Clock3, Crown, Globe2, Instagram, MapPin, MessageCircle, Phone, Star } from "lucide-react";
 import { notFound, permanentRedirect } from "next/navigation";
 
@@ -251,16 +252,16 @@ export default async function BusinessPage({ params, searchParams }: { params: P
                     <h1>{business.name}</h1>
                     {business.source === "demo" && <span className="demo-profile-pill">نمونه نمایشی</span>}
                     {business.verified && <span title="تأیید کسب‌وکار؛ مستقل از اشتراک و امتیاز مشتری" aria-label="کسب‌وکار تأییدشده"><BadgeCheck size={22} className="verified-icon" /></span>}
-                    {business.planCode === "pro" && (
+                    {PAID_PLANS_PUBLICLY_VISIBLE && business.planCode === "pro" && (
                       <span className="plan-public-badge is-pro"><BriefcaseBusiness size={14} /> اشتراک حرفه‌ای</span>
                     )}
-                    {business.planCode === "premium" && (
+                    {PAID_PLANS_PUBLICLY_VISIBLE && business.planCode === "premium" && (
                       <span className="plan-public-badge is-premium"><Crown size={14} /> اشتراک ویژه</span>
                     )}
                   </div>
                   <div style={{marginTop:12}}><strong style={{fontSize:16}}>معرفی و شرایط همکاری</strong><p style={{whiteSpace:"pre-wrap",fontSize:17,lineHeight:1.9,overflowWrap:"anywhere"}}>{business.description}</p></div>
                 </div>
-                {business.planCode === "premium" && <span className="featured-tag profile-featured">جایگاه ویژه</span>}
+                {PAID_PLANS_PUBLICLY_VISIBLE && business.planCode === "premium" && <span className="featured-tag profile-featured">جایگاه ویژه</span>}
               </div>
 
               <div className="profile-meta-grid">
