@@ -1,7 +1,6 @@
 "use client";
 
 import BusinessLogoutButton from "@/components/BusinessLogoutButton";
-import BusinessWelcomeTrial from "@/components/BusinessWelcomeTrial";
 import BusinessPublicationPanel from "@/components/BusinessPublicationPanel";
 import BusinessPublicLinkCard from "@/components/BusinessPublicLinkCard";
 import PreparedStoryStudio from "@/components/PreparedStoryStudio";
@@ -18,7 +17,6 @@ import {
   BarChart3,
   BadgeCheck,
   Bell,
-  CreditCard,
   Eye,
   FileText,
   ImagePlus,
@@ -62,7 +60,6 @@ const nav = [
   ["نظرها", "#reviews", BadgeCheck],
   ["آمار", "#analytics", BarChart3],
   ["قالب استوری و لینک غرفه", "#public-link", Sparkles],
-  ["اشتراک و پرداخت", "/dashboard/billing", CreditCard],
   ["تنظیمات", "#settings", Settings],
 ] as const;
 
@@ -141,10 +138,6 @@ export default function BusinessDashboardContent() {
   const displayName = profile.businessName || "کسب‌وکار شما";
   const location = [profile.city, profile.area].filter(Boolean).join("، ") || "محدوده ثبت نشده";
   const services = profile.services || [];
-  const planLabel =
-    profile.plan === "premium" ? "ویژه" :
-    profile.plan === "pro" ? "حرفه‌ای" :
-    "پایه";
 
   const nextTasks = useMemo(() => {
     const tasks = [
@@ -159,14 +152,13 @@ export default function BusinessDashboardContent() {
 
   return (
     <div className="business-dashboard-shell">
-      <BusinessWelcomeTrial />
       <aside className="business-dashboard-nav glass-panel">
         <div className="dashboard-business-mini">
           <span className="dashboard-business-avatar"><Store size={20} /></span>
           <div>
             <strong>{displayName}</strong>
             <small>{location}</small>
-            <a href="/dashboard/billing" className={"dashboard-plan-badge plan-" + (profile.plan || "free")}>پلن {planLabel}</a>
+            <span className="dashboard-plan-badge plan-free">ثبت رایگان</span>
           </div>
         </div>
 
@@ -178,11 +170,6 @@ export default function BusinessDashboardContent() {
           ))}
         </nav>
 
-        <a className="dashboard-upgrade-box" href="/dashboard/billing">
-          <Sparkles size={18} />
-          <strong>ارتقای پروفایل</strong>
-          <small>آمار، تبلیغات و امکانات حرفه‌ای</small>
-        </a>
         <BusinessLogoutButton />
       </aside>
 
@@ -191,9 +178,8 @@ export default function BusinessDashboardContent() {
           <div>
             <span className="section-kicker">پنل کسب‌وکار</span>
             <h1>{displayName}</h1>
-            <p>اطلاعات، نمونه‌کارها، درخواست‌ها و وضعیت اشتراک را از همین‌جا مدیریت کن.</p>
-            {source === "server" ? <a href="/dashboard/billing" className={"dashboard-current-plan plan-" + (profile.plan || "free")}>پلن فعلی: {planLabel} · مشاهده پلن‌ها</a> : <p>{source === "loading" ? "در حال دریافت وضعیت اشتراک…" : "وضعیت اشتراک دریافت نشد؛ برای مشاهده اطلاعات به‌روز، صفحه را دوباره باز کنید."}</p>}
-            {source === "server" && profile.plan !== "free" && profile.planEndsAt && <p>پایان اعتبار فعلی: {new Date(/(?:Z|[+-]\d{2}:\d{2})$/i.test(profile.planEndsAt) ? profile.planEndsAt : profile.planEndsAt.replace(" ", "T") + "Z").toLocaleDateString("fa-IR", { timeZone: "Asia/Tehran", year: "numeric", month: "long", day: "numeric" })}</p>}
+            <p>اطلاعات، نمونه‌کارها، درخواست‌ها و وضعیت انتشار غرفه را از همین‌جا مدیریت کن.</p>
+            {source === "server" && <p className="dashboard-current-plan plan-free">ثبت غرفه در حال حاضر رایگان است.</p>}
           </div>
           <div className="dashboard-heading-actions">
             {profile.businessSlug && <a className="pill-button" href={"/business/"+profile.businessSlug} target="_blank" rel="noreferrer"><Eye size={17}/> نمایش غرفه</a>}

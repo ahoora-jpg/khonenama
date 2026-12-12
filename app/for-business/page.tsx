@@ -2,10 +2,10 @@ import { safeJsonLd } from "@/lib/safe-json-ld";
 import type { Metadata } from "next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import LaunchOfferBanner from "@/components/LaunchOfferBanner";
 import SellerAcquisitionTracker from "@/components/SellerAcquisitionTracker";
 import { businessPlans } from "@/lib/business-plans";
 import { PublicPlanPrice } from "@/components/RegistrationOffers";
+import { PAID_PLANS_PUBLICLY_VISIBLE } from "@/lib/public-plan-availability";
 import { businessDiscoveryAnswers } from "@/lib/ai-search-content";
 import {
   ArrowUpLeft,
@@ -25,7 +25,7 @@ import {
 const pageUrl = "https://khonenama.ir/for-business";
 const pageTitle = "ثبت رایگان غرفه و فروشگاه دکوراسیون | خونه‌نما";
 const pageDescription =
-  "ثبت رایگان غرفه برای فروشگاه، تولیدکننده و نصاب دکوراسیون در سراسر ایران؛ راهنمای معرفی کسب‌وکار، مقایسه پلن‌ها، نمونه‌کار و مراحل انتشار در خونه‌نما.";
+  "ثبت رایگان غرفه برای فروشگاه، تولیدکننده و نصاب دکوراسیون در سراسر ایران؛ راهنمای معرفی کسب‌وکار، نمونه‌کار و مراحل انتشار در خونه‌نما.";
 
 export const metadata: Metadata = {
   title: { absolute: pageTitle },
@@ -50,8 +50,8 @@ const steps = [
 
 const businessFaqs = [
   { question: "ثبت کسب‌وکار رایگان است؟", answer: "بله. پلن پایه برای ساخت و انتشار پروفایل اولیه رایگان است." },
-  { question: "چطور نشان تأییدشده می‌گیرم؟", answer: "ثبت حساب یا خرید اشتراک به‌تنهایی نشان تأیید کسب‌وکار نیست. وضعیت و مراحل بررسی اطلاعات کسب‌وکار را در پنل پیگیری کنید؛ تکمیل فرم به معنی تأیید مالکیت شماره یا صدور خودکار نشان نیست." },
-  { question: "خرید اشتراک رتبه گوگل یا مشتری را تضمین می‌کند؟", answer: "خیر. اشتراک ظرفیت و امکانات معرفی غرفه را تغییر می‌دهد؛ نشانه کیفیت کار یا تأیید کسب‌وکار نیست و رتبه گوگل، تعداد تماس یا فروش را تضمین نمی‌کند." },
+  { question: "چطور نشان تأییدشده می‌گیرم؟", answer: "ثبت حساب به‌تنهایی نشان تأیید کسب‌وکار نیست. وضعیت و مراحل بررسی اطلاعات کسب‌وکار را در پنل پیگیری کنید؛ تکمیل فرم به معنی تأیید مالکیت شماره یا صدور خودکار نشان نیست." },
+  { question: "ثبت رایگان غرفه رتبه گوگل یا مشتری را تضمین می‌کند؟", answer: "خیر. تکمیل دقیق اطلاعات، خدمات واقعی، محدوده فعالیت و نمونه‌کار به معرفی روشن‌تر کسب‌وکار کمک می‌کند، اما رتبه گوگل، تعداد تماس یا فروش را تضمین نمی‌کند." },
   { question: "برای ثبت فروشگاه پرده یا معرفی نصاب در شهر خود چه چیزی لازم است؟", answer: "نام واقعی، نوع فعالیت، خدمات دقیق، شهر و محدوده واقعی کار، راه تماس و تصاویر متعلق به خودتان را ثبت کنید. فروشگاه پرده، تولیدکننده، دوزنده و نصاب می‌توانند نوع فعالیت واقعی خود را معرفی کنند؛ فقط شهرها و محدوده‌هایی را انتخاب کنید که واقعاً در آن‌ها فعالیت یا خدمت دارید." },
   { question: "آیا ثبت رایگان فروشگاه به معنی ساخت فروشگاه با پرداخت آنلاین است؟", answer: "خیر. غرفه خونه‌نما صفحه معرفی کسب‌وکار، خدمات، نمونه‌کار و راه ارتباط یا درخواست قیمت است. ثبت غرفه به‌خودی‌خود سبد خرید، انبارداری یا درگاه فروش محصولات شما ایجاد نمی‌کند." },
   { question: "برای ساخت پروفایل چه اطلاعاتی لازم است؟", answer: "نام واقعی کسب‌وکار، دسته و خدمات، شهر و محدوده فعالیت، شماره تماس و توضیح روشن پایه کار هستند؛ تصاویر واقعی هم به کامل‌تر شدن پروفایل کمک می‌کنند." },
@@ -108,8 +108,6 @@ export default function ForBusinessPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd) }} />
       <Header />
-      <div className="shell"><LaunchOfferBanner /></div>
-
       <section className="business-landing-hero">
         <div className="shell business-landing-grid">
           <div>
@@ -123,7 +121,6 @@ export default function ForBusinessPage() {
               <a className="pill-button dark" href="/register-business">
                 ثبت رایگان غرفه <ArrowUpLeft size={17} />
               </a>
-              <a className="pill-button" href="#plans">دیدن پلن‌ها</a>
               <a className="pill-button" href="#nationwide">راهنمای ثبت غرفه در سراسر ایران</a>
             </div>
             <div className="business-hero-proof">
@@ -235,7 +232,7 @@ export default function ForBusinessPage() {
         </div>
       </section>
 
-      <section className="section business-plans-section" id="plans">
+      {PAID_PLANS_PUBLICLY_VISIBLE && <section className="section business-plans-section" id="plans">
         <div className="shell">
           <div className="section-heading premium-heading">
             <div>
@@ -264,7 +261,7 @@ export default function ForBusinessPage() {
             ))}
           </div>
         </div>
-      </section>
+      </section>}
 
       <section className="section business-faq-section" id="seller-faq">
         <div className="shell business-faq-layout">
@@ -285,7 +282,7 @@ export default function ForBusinessPage() {
           <div>
             <span className="section-kicker">شروع از همین حالا</span>
             <h2>پروفایل کسب‌وکارت را بساز.</h2>
-            <p>ثبت اولیه چند مرحله کوتاه دارد و با پلن پایه رایگان شروع می‌شود.</p>
+            <p>ثبت اولیه چند مرحله کوتاه دارد و در حال حاضر برای همهٔ غرفه‌ها رایگان است.</p>
           </div>
           <a className="pill-button dark" href="/register-business">
             ثبت کسب‌وکار <Users size={17} />

@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import BusinessPlanCards from "@/components/BusinessPlanCards";
 import BusinessSessionGuard from "@/components/BusinessSessionGuard";
-import BillingHistory from "@/components/BillingHistory";
-import { CreditCard, FileText, ReceiptText, ShieldCheck } from "lucide-react";
+import { ShieldCheck, Store } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "اشتراک و پرداخت | پنل کسب‌وکار",
+  title: "وضعیت غرفه | پنل کسب‌وکار",
   robots: { index: false, follow: false },
 };
 
@@ -20,44 +18,19 @@ export default function BillingPage() {
           <BusinessSessionGuard nextPath="/dashboard/billing">
           <div className="dashboard-heading">
             <div>
-              <span className="section-kicker">صورتحساب و اشتراک</span>
-              <h1>پلن کسب‌وکار</h1>
-              <p>امکانات و ظرفیت هر اشتراک را مقایسه کنید. پرداخت آنلاین در حال حاضر غیرفعال است.</p>
+              <span className="section-kicker">وضعیت غرفه</span>
+              <h1>ثبت غرفه رایگان است</h1>
+              <p>در حال حاضر همهٔ غرفه‌ها با شرایط فعلی ثبت‌نام رایگان فعالیت می‌کنند. خرید یا انتخاب پلن در سایت نمایش داده نمی‌شود.</p>
             </div>
             <a className="pill-button" href="/dashboard">بازگشت به داشبورد</a>
           </div>
 
-          <div className="billing-security-strip">
-            <span><ShieldCheck size={17} /> اطلاعات کارت در خونه نما ذخیره نمی‌شود</span>
-            <span><ReceiptText size={17} /> هر پرداخت با فاکتور و شناسه مستقل</span>
-            <span><CreditCard size={17} /> فعال‌سازی پس از تأیید درگاه</span>
-          </div>
-
-          <BusinessPlanCards />
-
-          <div className="billing-grid">
-            <section className="dashboard-panel glass-panel">
-              <div className="panel-heading">
-                <div><span className="section-kicker">منطق محاسبه</span><h2>مبلغ پرداخت چطور تعیین می‌شود؟</h2></div>
-                <FileText size={20} />
-              </div>
-              <ol className="billing-flow-list">
-                <li><span>۱</span><p>اشتراک، مدت و ظرفیت دلخواهتان را انتخاب می‌کنید.</p></li>
-                <li><span>۲</span><p>مبلغ اشتراک و بسته‌های ظرفیت انتخابی محاسبه می‌شود.</p></li>
-                <li><span>۳</span><p>مبلغ نهایی و مدت پیش از پرداخت نمایش داده می‌شوند؛ هزینه اضافه‌ای هنگام بازگشت دریافت نمی‌شود.</p></li>
-                <li><span>۴</span><p>فاکتور ساخته می‌شود و مبلغ همان فاکتور به درگاه ارسال می‌شود.</p></li>
-                <li><span>۵</span><p>بعد از بازگشت، تراکنش از درگاه استعلام و اشتراک به‌صورت خودکار فعال می‌شود.</p></li>
-              </ol>
-            </section>
-
-            <section className="dashboard-panel glass-panel">
-              <div className="panel-heading">
-                <div><span className="section-kicker">سوابق</span><h2>فاکتورها و پرداخت‌ها</h2></div>
-                <ReceiptText size={20} />
-              </div>
-              <BillingHistory />
-            </section>
-          </div>
+          <section className="dashboard-panel glass-panel">
+            <ShieldCheck size={22} />
+            <h2>شرایط فعلی ثبت‌نام</h2>
+            <p>اطلاعات غرفه، خدمات، محدوده فعالیت، راه تماس و فرآیند بررسی مانند قبل باقی می‌ماند. برای تکمیل یا ویرایش پروفایل به داشبورد برگردید.</p>
+            <a className="pill-button dark" href="/dashboard/profile"><Store size={17} /> تکمیل پروفایل غرفه</a>
+          </section>
           </BusinessSessionGuard>
         </div>
       </section>

@@ -9,6 +9,7 @@ import Footer from "@/components/Footer";
 
 import { listPublishedBusinesses } from "@/lib/server/public-businesses";
 import { BUSINESS_CATEGORIES } from "@/lib/business-taxonomy";
+import { PAID_PLANS_PUBLICLY_VISIBLE } from "@/lib/public-plan-availability";
 import { BadgeCheck, BriefcaseBusiness, Crown, MapPin, Search, SlidersHorizontal, Star } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -87,7 +88,7 @@ export default async function SearchPage({
   const location = normalizeSearchText(params.location || "");
   const onlyVerified = params.verified === "1";
   const onlyMedia = params.media === "1";
-  const onlyPremium = params.premium === "1";
+  const onlyPremium = PAID_PLANS_PUBLICLY_VISIBLE && params.premium === "1";
   const exactService = BUSINESS_CATEGORIES.flatMap(category => category.services).find(service => normalizeSearchText(service) === query);
   const matchingServices=query?serviceCatalog.filter(service=>normalizeServiceQuery(service.name).includes(normalizeServiceQuery(query))).filter((service,index,all)=>all.findIndex(item=>item.name===service.name)===index).sort((a,b)=>Number(normalizeServiceQuery(b.name)===normalizeServiceQuery(query))-Number(normalizeServiceQuery(a.name)===normalizeServiceQuery(query))).slice(0,12):[];
   const matchingGuides=query?guides.filter(guide=>normalizeSearchText([guide.title,...guide.keywords].join(" ")).includes(query)).slice(0,6):[];
@@ -165,10 +166,10 @@ export default async function SearchPage({
                 <input type="checkbox" name="media" value="1" defaultChecked={onlyMedia} />
                 دارای نمونه‌کار
               </label>
-              <label>
+              {PAID_PLANS_PUBLICLY_VISIBLE && <label>
                 <input type="checkbox" name="premium" value="1" defaultChecked={onlyPremium} />
                 جایگاه‌های ویژه
-              </label>
+              </label>}
               <button className="pill-button dark filters-submit" type="submit">اعمال فیلتر</button>
               {(onlyVerified || onlyMedia || onlyPremium) && (
                 <a className="filters-reset" href={"/search?q=" + encodeURIComponent(query) + "&location=" + encodeURIComponent(location)}>
@@ -187,10 +188,10 @@ export default async function SearchPage({
                     <div className="result-title-row">
                       <h2>{business.name}</h2>
                       {business.verified && <BadgeCheck size={18} className="verified-icon" />}
-                      {business.planCode === "pro" && (
+                      {PAID_PLANS_PUBLICLY_VISIBLE && business.planCode === "pro" && (
                         <span className="plan-listing-badge is-pro"><BriefcaseBusiness size={13} /> حرفه‌ای</span>
                       )}
-                      {business.planCode === "premium" && (
+                      {PAID_PLANS_PUBLICLY_VISIBLE && business.planCode === "premium" && (
                         <span className="plan-listing-badge is-premium"><Crown size={13} /> اشتراک ویژه</span>
                       )}
                     </div>
