@@ -36,3 +36,17 @@ export async function listBusinessesForBrand(brandId: number): Promise<PublicBus
     return listPublishedBusinesses({ businessIds: ids, limit: 50 });
   } catch { return []; }
 }
+
+/** Read published brand slugs without hydrating related records. */
+export async function listPublishedBrandSitemapSlugs(): Promise<string[]> {
+  try {
+    const database = db();
+    if (!database) return [];
+    const result = await database.prepare(
+      "SELECT slug FROM brands WHERE status=\'published\' AND length(trim(COALESCE(slug, \'\'))) > 0 ORDER BY slug"
+    ).all();
+    return [...new Set<string>((result.results || [])
+      .map((row: any) => String(row.slug || ""))
+      .filter((slug: string) => slug.trim().length > 0))];
+  } catch { return []; }
+}
