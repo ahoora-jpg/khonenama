@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import LocalSeoLanding from "@/components/LocalSeoLanding";
 
 export const metadata: Metadata = {
-  title: "پارکت و کفپوش در کرج | قیمت مناسب، قسطی و نصب",
+  title: "پارکت و کفپوش در کرج | خرید، نصب و برآورد متراژ",
   description:
-    "پارکت، لمینت و کفپوش در کرج را برای خرید، مقایسه قیمت، گزینه اقتصادی، شرایط اقساط، PVC، SPC، زیرسازی و نصب در خونه نما بررسی کنید.",
+    "برای خرید و نصب پارکت، لمینت و کفپوش در کرج، متراژ و پرت را برآورد کنید و فروشگاه‌ها و مجریان معرفی‌شده را مقایسه کنید.",
   alternates: { canonical: "/karaj/flooring" },
   openGraph: {
     title: "پارکت و کفپوش در کرج | خرید، قیمت و نصب | خونه نما",
@@ -20,6 +20,7 @@ export default function KarajFlooringPage() {
   return (
     <LocalSeoLanding
       categorySlug="flooring"
+      primaryTool={{ title: "محاسبه متراژ کفپوش", href: "/tools/flooring-estimator" }}
       h1="پارکت و کفپوش در کرج؛ خرید، قیمت مناسب، مقایسه و نصب"
       intro="در خونه نما، فروشگاه‌ها و مجریان پارکت، لمینت و کفپوش PVC و SPC در کرج را برای خرید، زیرسازی و نصب مقایسه کنید؛ بدون قیمت یا شرایط فروش ساختگی."
       intentCards={[

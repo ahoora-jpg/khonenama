@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import LocalSeoLanding from "@/components/LocalSeoLanding";
 
 export const metadata: Metadata = {
-  title: "موکت در کرج | قیمت مناسب، ارزان، قسطی و نصب موکت",
+  title: "موکت در کرج | خرید، نصب و محاسبه متراژ",
   description:
-    "موکت در کرج را برای خرید، مقایسه قیمت، گزینه اقتصادی، شرایط اقساط، موکت رول و تایلی، متراژ و نصب در خونه نما بررسی کنید.",
+    "برای خرید و نصب موکت در کرج، متراژ موکت رول یا تایلی را برآورد کنید و غرفه‌های معرفی‌شده را مقایسه کنید.",
   alternates: { canonical: "/karaj/carpet" },
   openGraph: {
     title: "موکت در کرج | خرید، مقایسه قیمت و نصب | خونه نما",
@@ -20,6 +20,7 @@ export default function KarajCarpetPage() {
   return (
     <LocalSeoLanding
       categorySlug="carpet"
+      primaryTool={{ title: "محاسبه متراژ موکت", href: "/tools/carpet-estimator" }}
       h1="موکت در کرج؛ خرید، قیمت مناسب، مقایسه و نصب"
       intro="در خونه نما، فروشگاه‌ها و خدمات موکت در کرج را برای موکت رول، تایلی، خانگی و اداری، متراژ، زیرسازی و نصب پیدا و مقایسه کنید؛ بدون قیمت یا شرایط فروش ساختگی."
       intentCards={[
