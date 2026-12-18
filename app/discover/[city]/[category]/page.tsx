@@ -33,7 +33,10 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const page = await getPageData(await params);
   if (!page) return { robots: { index: false, follow: false } };
   const title = `${page.category.label} در ${page.city.name} | خونه‌نما`;
-  const description = `کسب‌وکارهای منتشرشدهٔ ${page.category.label} در ${page.city.name}؛ بررسی خدمات، محدودهٔ فعالیت و نمونه‌کارهای واقعی در خونه‌نما.`;
+  const isIsfahanFlooring = page.city.slug === "isfahan" && page.category.slug === "flooring";
+  const description = isIsfahanFlooring
+    ? "برای خرید یا نصب کفپوش و پارکت در اصفهان، متراژ و پرت برش را برآورد کنید و هزینهٔ متریال، زیرسازی و نصب را جدا استعلام کنید."
+    : `کسب‌وکارهای منتشرشدهٔ ${page.category.label} در ${page.city.name}؛ بررسی خدمات، محدودهٔ فعالیت و نمونه‌کارهای واقعی در خونه‌نما.`;
   return {
     title,
     description,
@@ -51,6 +54,7 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
   const relatedGuides = guides.filter((guide) => guide.relatedCategory === `/category/${page.category.slug}`).slice(0, 3);
   const relatedCities = nationalDiscoveryCitiesForCategory(page.category.slug).filter((city) => city.slug !== page.city.slug).slice(0, 12);
   const decisionGuide = decisionGuides[page.category.slug];
+  const isIsfahanFlooring = page.city.slug === "isfahan" && page.category.slug === "flooring";
   const pageUrl = baseUrl + nationalDiscoveryPath(page.city.slug, page.category.slug);
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
@@ -93,6 +97,12 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
             <span className="section-kicker">کسب‌وکارهای منتشرشده</span>
             <h1>{page.category.label} در {page.city.name}</h1>
             <p>فروشگاه‌ها و متخصصانی را می‌بینید که شهر یا محدودهٔ خدمت {page.city.name} را در غرفهٔ منتشرشدهٔ خود ثبت کرده‌اند. قیمت، موجودی، زمان اجرا و محدوده را پیش از سفارش مستقیم تأیید کنید.</p>
+            {isIsfahanFlooring && decisionGuide?.tool && (
+              <nav className="national-discovery-city-links" aria-label="دسترسی سریع کفپوش اصفهان">
+                <Link href={decisionGuide.tool}>برآورد متراژ کفپوش</Link>
+                {businesses.length > 0 && <Link href="#businesses-title">دیدن غرفه‌های منتشرشده اصفهان</Link>}
+              </nav>
+            )}
           </header>
 
           {businesses.length ? (
