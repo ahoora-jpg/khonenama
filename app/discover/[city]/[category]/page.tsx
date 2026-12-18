@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const title = `${page.category.label} در ${page.city.name} | خونه‌نما`;
   const isIsfahanFlooring = page.city.slug === "isfahan" && page.category.slug === "flooring";
   const description = isIsfahanFlooring
-    ? "برای خرید یا نصب کفپوش و پارکت در اصفهان، متراژ را برآورد کنید، غرفه‌های منتشرشده را ببینید و هزینهٔ متریال و نصب را جدا استعلام کنید."
+    ? "برای خرید یا نصب کفپوش و پارکت در اصفهان، متراژ و پرت برش را برآورد کنید و هزینهٔ متریال، زیرسازی و نصب را جدا استعلام کنید."
     : `کسب‌وکارهای منتشرشدهٔ ${page.category.label} در ${page.city.name}؛ بررسی خدمات، محدودهٔ فعالیت و نمونه‌کارهای واقعی در خونه‌نما.`;
   return {
     title,
