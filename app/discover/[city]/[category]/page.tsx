@@ -23,6 +23,12 @@ const decisionGuides: Record<string, { title: string; items: string[]; tool?: st
   lighting: { title: "پیش از انتخاب نورپردازی", items: ["کاربری فضا و لایه‌های نور موردنیاز را مشخص کنید.", "منبع نور، مصرف انرژی و امکان نگهداری را مقایسه کنید.", "طراحی نور را از اجرای برق و نصب تجهیزات تفکیک کنید."] },
 };
 
+const localIntros: Readonly<Record<string, string>> = {
+  "tehran/interior-design": "غرفه‌های طراحی داخلی و بازسازی در تهران را ببینید. پیش از تماس، نوع فضا، محله و نیاز به طراحی، اجرا یا نظارت را مشخص کنید؛ پوشش محله را مستقیم از مجری بپرسید.",
+  "ahvaz/curtain": "غرفه‌های پرده در اهواز، را ببینید. برای دوخت یا نصب، نوع پرده، عرض پنجره و محلهٔ نصب را با خود غرفه مطرح کنید.",
+  "ahvaz/wallpaper": "غرفه‌های کاغذ دیواری در اهواز، را ببینید. پیش از سفارش دربارهٔ زیرسازی، اجرا و محدودهٔ خدمت مستقیم از غرفه بپرسید.",
+};
+
 async function getPageData(params: Params) {
   const data = resolveNationalDiscovery(params.city, params.category, BUSINESS_CATEGORIES);
   if (!data) return null;
@@ -36,7 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const isIsfahanFlooring = page.city.slug === "isfahan" && page.category.slug === "flooring";
   const description = isIsfahanFlooring
     ? "برای خرید یا نصب کفپوش و پارکت در اصفهان، متراژ و پرت برش را برآورد کنید و هزینهٔ متریال، زیرسازی و نصب را جدا استعلام کنید."
-    : `کسب‌وکارهای منتشرشدهٔ ${page.category.label} در ${page.city.name}؛ بررسی خدمات، محدودهٔ فعالیت و نمونه‌کارهای واقعی در خونه‌نما.`;
+    : localIntros[`${page.city.slug}/${page.category.slug}`] ?? `کسب‌وکارهای منتشرشدهٔ ${page.category.label} در ${page.city.name}؛ بررسی خدمات، محدودهٔ فعالیت و نمونه‌کارهای واقعی در خونه‌نما.`;
   return {
     title,
     description,
@@ -96,7 +102,8 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
           <header className="page-heading">
             <span className="section-kicker">کسب‌وکارهای منتشرشده</span>
             <h1>{page.category.label} در {page.city.name}</h1>
-            <p>فروشگاه‌ها و متخصصانی را می‌بینید که شهر یا محدودهٔ خدمت {page.city.name} را در غرفهٔ منتشرشدهٔ خود ثبت کرده‌اند. قیمت، موجودی، زمان اجرا و محدوده را پیش از سفارش مستقیم تأیید کنید.</p>
+            <p>{localIntros[`${page.city.slug}/${page.category.slug}`] ?? `غرفه‌های منتشرشدهٔ این دسته در ${page.city.name} را بر اساس خدمات، محله و نمونه‌کار بررسی کنید.`}</p>
+            <p>خونه‌نما فروشنده یا مجری نیست. برای سفارش، موجودی یا استعلام با خود کسب‌وکار هماهنگ کنید.</p>
             {isIsfahanFlooring && decisionGuide?.tool && (
               <nav className="national-discovery-city-links" aria-label="دسترسی سریع کفپوش اصفهان">
                 <Link href={decisionGuide.tool}>برآورد متراژ کفپوش</Link>
@@ -114,7 +121,7 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
                     <h3><Link href={`/business/${business.slug}`}>{business.name}</Link></h3>
                     <p>{business.description.slice(0, 240)}</p>
                     <p className="national-discovery-location">{[business.city, business.area].filter(Boolean).join("، ")}</p>
-                    <Link href={`/business/${business.slug}`}>مشاهده اطلاعات و نمونه‌کار</Link>
+                    <Link href={`/business/${business.slug}`}>مشاهدهٔ غرفه و راه تماس</Link>
                   </article>
                 ))}
               </div>
