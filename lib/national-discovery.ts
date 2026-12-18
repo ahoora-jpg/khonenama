@@ -36,6 +36,9 @@ export const NATIONAL_DISCOVERY_INDEXABLE_ROUTES: ReadonlyArray<{
   { citySlug: "isfahan", categorySlug: "wallpaper" },
   { citySlug: "tehran", categorySlug: "curtain" },
   { citySlug: "mashhad", categorySlug: "curtain" },
+  { citySlug: "tehran", categorySlug: "interior-design" },
+  { citySlug: "ahvaz", categorySlug: "curtain" },
+  { citySlug: "ahvaz", categorySlug: "wallpaper" },
 ];
 
 export function resolveNationalDiscovery(citySlug: string, categorySlug: string, categories: readonly BusinessCategoryOption[]) {
