@@ -129,7 +129,7 @@ export default function KarajCurtainPage() {
         { title: "غرفه‌های مرتبط با پرده زبرا", text: "فروشنده‌ها و خدماتی که زبرا را در غرفه خود ثبت کرده‌اند", href: "/services/curtain/پرده-زبرا" },
         { title: "غرفه‌های مرتبط با پرده شید", text: "فروشنده‌ها و خدماتی که شید را در غرفه خود ثبت کرده‌اند", href: "/services/curtain/پرده-شید" },
         { title: "زبرا یا شید؟", text: "مقایسه کنترل نور، ظاهر و کاربرد", href: "/magazine/zebra-vs-shade" },
-        { title: "قیمت پرده زبرا", text: "عوامل مؤثر بر قیمت و مقایسه درست", href: "/magazine/zebra-curtain-price-guide" },
+        { title: "قیمت پرده زبرا و یک نمونهٔ مستند", text: "بازهٔ اعلامی مدل‌های آماده و روش مقایسهٔ قیمت", href: "/magazine/zebra-curtain-price-guide#zebra-market-price" },
         { title: "پرده برقی و نور طبیعی", text: "موتور، کنترل و سناریوی نور روز", href: "/magazine/smart-curtain-daylight-guide" },
       ]}
     />
