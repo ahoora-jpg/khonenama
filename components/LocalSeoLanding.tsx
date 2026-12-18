@@ -197,6 +197,7 @@ export type LocalSeoLandingProps = {
   categorySlug: string;
   h1: string;
   intro: string;
+  primaryTool?: Pick<GuideLink, "title" | "href">;
   intentCards: { title: string; text: string }[];
   faqs: Faq[];
   guides: GuideLink[];
@@ -206,6 +207,7 @@ export default async function LocalSeoLanding({
   categorySlug,
   h1,
   intro,
+  primaryTool,
   intentCards,
   faqs,
   guides,
@@ -338,7 +340,15 @@ export default async function LocalSeoLanding({
               <span className="section-kicker">راهنمای محلی خونه نما</span>
               <h1>{h1}</h1>
               <p>{intro}</p>
-              <a href={"/category/" + categorySlug}>راهنمای جامع این دسته</a>
+              {primaryTool ? (
+                <nav aria-label="دسترسی سریع" className="business-hero-actions">
+                  <a className="pill-button dark" href={primaryTool.href}>{primaryTool.title}</a>
+                  <a className="pill-button" href="#businesses">فروشگاه‌ها و مجریان کرج</a>
+                  <a href={"/category/" + categorySlug}>راهنمای جامع این دسته</a>
+                </nav>
+              ) : (
+                <a href={"/category/" + categorySlug}>راهنمای جامع این دسته</a>
+              )}
             </div>
             <img
               src={visual.src}
@@ -402,6 +412,9 @@ export default async function LocalSeoLanding({
             <div className="section-heading compact-heading">
               <div><span className="section-kicker">کسب‌وکارهای مرتبط</span><h2>فروشگاه‌ها و متخصصان در کرج</h2></div>
             </div>
+            {primaryTool && matches.length > 0 && (
+              <p>این فهرست شامل غرفه‌های منتشرشده در این دسته است و همهٔ فروشگاه‌های کرج را پوشش نمی‌دهد. پیش از مراجعه، نوع خدمت، موجودی و محدودهٔ نصب را با همان کسب‌وکار بررسی کنید.</p>
+            )}
             {matches.length > 0 ? (
               <div className="business-grid">
                 {matches.map((business) => (
