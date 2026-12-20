@@ -55,7 +55,7 @@ export const homeProjectAnswers: Record<string, readonly PracticalAnswer[]> = {
       "id": "crooked-corner",
       "question": "اگر گوشهٔ دیوار شاقول نباشد، طرح کاغذدیواری را چطور ادامه دهیم؟",
       "answer": "از نصاب بخواهید شروع دیوار دوم را با خط شاقول جدا مشخص کند. پیچاندن یک عرض کامل رول دور گوشهٔ کج ممکن است درزهای بعدی را منحرف کند. در طرح‌های راه‌راه یا درشت، پیش از برش محل شکست طرح را روی دیوار مشخص کنید.",
-      "source": "https://www.brewsterwallcovering.com/hang-wallpaper-around-corners"
+      "source": "https://khonenama.ir/magazine/wallpaper-vs-wallpanel"
     }
   ],
   "lighting": [
@@ -69,7 +69,7 @@ export const homeProjectAnswers: Record<string, readonly PracticalAnswer[]> = {
       "id": "replaceable-driver",
       "question": "اگر چراغ ال‌ای‌دی یکپارچه خراب شد باید کل چراغ را عوض کنم؟",
       "answer": "نه لزوماً. در برگهٔ همان مدل، تعویض‌پذیری منبع نور و درایور را جدا بررسی کنید. بپرسید تعویض با کاربر است یا تعمیرکار و پیش از سفارش، کد قطعه و امکان تأمین آن را بگیرید.",
-      "source": "https://www.assets.signify.com/is/content/PhilipsLighting/8718699703424-pss-en_gb"
+      "source": "https://www.assets.signify.com/is/content/Signify/RS071B_MI_324166033633_for_online_updated-INI#page=2"
     }
   ],
   "renovation": [
@@ -97,7 +97,7 @@ export const homeProjectAnswers: Record<string, readonly PracticalAnswer[]> = {
       "id": "bathroom-grade",
       "question": "صفحهٔ سبز کناف برای هر سقف حمام کافی است؟",
       "answer": "صفحهٔ مقاوم به رطوبت لزوماً ضدآب نیست. بخار معمولی را از پاشش مداوم یا نشتی جدا کنید. از مجری بخواهید مدل صفحه، جزئیات کل سامانه، تهویه و نیاز به آب‌بندی را برای همان محل تأیید کند؛ رنگ صفحه به‌تنهایی ملاک نیست.",
-      "source": "https://knauf.com/api/download-center/v1/assets/ad051d76-3881-40ee-bc50-f4c7de946454?country=tz&download=true"
+      "source": "https://www.kolbehezareroshan.org/plasterBoard.html"
     }
   ],
   "cabinets": [
