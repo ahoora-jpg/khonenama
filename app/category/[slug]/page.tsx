@@ -236,6 +236,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                 <li>{decisionPath.brief} را ثبت کنید. برای استعلام، همین مشخصات را به هر کسب‌وکار بدهید تا پیشنهادها بر مبنای یکسان باشند.</li>
               </ol>
               <p><a href="#businesses">غرفه‌های منتشرشده را ببینید</a>. برای پوشش شهر، موجودی و شرایط اجرا مستقیم با کسب‌وکار تماس بگیرید.</p>
+              {slug === "wallpaper" && <p>برای دیوار شاخص یا پشت تلویزیون، <a href="/magazine/thermowall-guide">جنس و زیرسازی دیوارپوش ترمووال</a> را پیش از سفارش بررسی کنید.</p>}
+              {slug === "flooring" && nationalCities.some((city) => city.slug === "isfahan") && <p>برای پروژه در اصفهان، <a href={nationalDiscoveryPath("isfahan", "flooring")}>راهنمای محلی کفپوش اصفهان</a> را ببینید و محدودهٔ نصب را با مجری هماهنگ کنید.</p>}
               <p>در این حوزه کار می‌کنید؟ <a href="/for-business">شرایط معرفی کسب‌وکار در خونه‌نما</a> را ببینید و شهر خدمت و نمونه‌کار واقعی خود را معرفی کنید.</p>
             </section>
           )}
