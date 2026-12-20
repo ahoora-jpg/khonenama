@@ -263,6 +263,21 @@ export default function ForBusinessPage() {
         </div>
       </section>}
 
+      <section className="section business-faq-section" aria-labelledby="seller-profile-brief">
+        <div className="shell business-faq-layout">
+          <div><span className="section-kicker">پروفایل قابل مقایسه</span><h2 id="seller-profile-brief">مشتری قبل از تماس باید چه چیزهایی درباره غرفه بداند؟</h2></div>
+          <div>
+            <ul>
+              <li><strong>محدودهٔ واقعی:</strong> شهر، محله و محدودهٔ بازدید یا نصب را از هم جدا بنویسید.</li>
+              <li><strong>نوع خدمت:</strong> فروش، اندازه‌گیری، تأمین، اجرا و تعمیر را فقط در مواردی که خودتان ارائه می‌کنید ذکر کنید.</li>
+              <li><strong>نمونهٔ قابل مقایسه:</strong> عکس پروژهٔ خودتان را فقط با اجازه منتشر کنید؛ نوع کار و محدودیت اجرایی را توضیح دهید، بدون نشانی خصوصی مشتری.</li>
+            </ul>
+            <p><a href="/magazine">راهنماهای انتخاب خونه‌نما</a> نشان می‌دهند مشتری هنگام مقایسه چه اطلاعاتی لازم دارد.</p>
+            <p><a href="/register-business">ثبت غرفه با خدمات و نمونه‌کار واقعی</a></p>
+          </div>
+        </div>
+      </section>
+
       <section className="section business-faq-section" id="seller-faq">
         <div className="shell business-faq-layout">
           <div>

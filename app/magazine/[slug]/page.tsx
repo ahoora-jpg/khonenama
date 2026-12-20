@@ -1,3 +1,4 @@
+import { nationwideGuideModifiedAt } from "@/lib/nationwide-editorial-dates";
 import { safeJsonLd } from "@/lib/safe-json-ld";
 import type { Metadata } from "next";
 import Header from "@/components/Header";
@@ -199,9 +200,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!guide) return {};
   const visual = getGuideVisual(guide.category, guide.slug);
   const isCurtainInstallation = guide.slug === CURTAIN_INSTALLATION_SLUG;
-  const modifiedAt = isCurtainInstallation
+  const modifiedAt = nationwideGuideModifiedAt(guide.slug) || (isCurtainInstallation
     ? guide.modifiedAt || CURTAIN_INSTALLATION_MODIFIED_AT
-    : guide.modifiedAt || guide.publishedAt;
+    : guide.modifiedAt || guide.publishedAt);
   const seoOverride = SEO_METADATA_OVERRIDES[guide.slug];
   const metadataTitle = seoOverride?.title || guide.title;
   const metadataDescription = seoOverride?.description || guide.excerpt;
@@ -238,9 +239,9 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
   if (!guide) notFound();
   const visual = getGuideVisual(guide.category, guide.slug);
   const isCurtainInstallation = guide.slug === CURTAIN_INSTALLATION_SLUG;
-  const modifiedAt = isCurtainInstallation
+  const modifiedAt = nationwideGuideModifiedAt(guide.slug) || (isCurtainInstallation
     ? guide.modifiedAt || CURTAIN_INSTALLATION_MODIFIED_AT
-    : guide.modifiedAt || guide.publishedAt || "2026-09-19";
+    : guide.modifiedAt || guide.publishedAt || "2026-09-19");
   const fallbackQuickAnswer = [guide.sections[0]?.paragraphs?.[0], guide.sections[1]?.paragraphs?.[0]]
     .filter(Boolean)
     .join(" ");
@@ -444,6 +445,33 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
                 );
               })}
 
+              {guide.slug === "interior-design-process" && (
+                <section aria-labelledby="cabinet-equivalent-quotes">
+                  <h2 id="cabinet-equivalent-quotes">برای مقایسه دو پیشنهاد کابینت چه چیزهایی را مکتوب بخواهیم؟</h2>
+                  <p>با یک پلان و اندازهٔ یکسان استعلام بگیرید. جنس بدنه را از مغزی و روکش در جدا بنویسید؛ نوار لبهٔ نمایان، نوع صفحهٔ روی کابینت، بدنهٔ زیر سینک و برند یا مدل لولا و ریل را هم مشخص کنید. عبارت کلی «کابینت MDF» به‌تنهایی این تفاوت‌ها را نشان نمی‌دهد.</p>
+                  <p>جمع‌کردن و حمل کابینت قبلی، ساخت، نصب، برش جای سینک و کارهای برق یا لوله‌کشی را جدا مشخص کنید. برای تحویل، تراز درها و کشوها، کیفیت لبه‌ها، دسترسی به شیرها و فهرست موارد اصلاحی را با مجری مرور کنید. اگر نور زیر کابینت دارید، <a href="/magazine/interior-lighting-guide#countertop-lighting-check">محل کابل و آزمون نور سطح کار</a> را پیش از ساخت هماهنگ کنید.</p>
+                </section>
+              )}
+              {guide.slug === "interior-lighting-guide" && (
+                <section aria-labelledby="countertop-lighting-check">
+                  <h2 id="countertop-lighting-check">نور زیر کابینت را چطور قبل از ساخت و هنگام تحویل بررسی کنیم؟</h2>
+                  <ol>
+                    <li>پیش از ساخت، روی نقشه سطح کار، ارتفاع کابینت، محل خروج کابل، کلید مستقل و محل قابل دسترس درایور را با کابینت‌ساز و برق‌کار مشخص کنید. محل اتصالات در نزدیکی سینک را به متخصص بسپارید.</li>
+                    <li>قبل از تثبیت چراغ، نمونهٔ روشن را با پروفیل و پوشش پخش‌کنندهٔ نور در محل بررسی کنید. هم از جای ایستادن پشت کانتر و هم از دید میز غذاخوری نگاه کنید: خط نور مستقیم در چشم نباشد و سایهٔ بدن روی بخش اصلی سطح کار نیفتد.</li>
+                    <li>در تحویل، روشن و خاموش شدن مستقل را امتحان کنید. اگر دیمر سفارش داده‌اید، سازگاری و کارکرد در نور کم را با مجری بررسی کنید. مشخصات چراغ و درایور و محل دسترسی برای تعمیر را تحویل بگیرید.</li>
+                  </ol>
+                  <p><a href="/magazine/interior-design-process">هماهنگی مراحل طراحی و اجرا</a> را پیش از سفارش کابینت مرور کنید.</p>
+                </section>
+              )}
+              {guide.slug === "thermal-vs-blackout-curtains" && (
+                <p><a href="/magazine/bamboo-woven-curtain-guide">اگر بافت طبیعی بامبو می‌خواهید، ابتدا نور و حریم خصوصی آن را جداگانه بررسی کنید</a>؛ ظاهر بافت‌دار به معنی عملکرد حرارتی یا خاموشی نیست.</p>
+              )}
+              {guide.slug === "bamboo-woven-curtain-guide" && (
+                <p>اگر مسئلهٔ اصلی سرما، گرما یا تاریکی است، به‌جای اتکا به ظاهر پرده، <a href="/magazine/thermal-vs-blackout-curtains">تفاوت پردهٔ حرارتی و بلک‌اوت</a> را بررسی کنید.</p>
+              )}
+              {guide.slug === "smart-home-without-internet-guide" && (
+                <p>پیش از سفارش، سناریوهای ضروری آفلاین را یادداشت کنید و سپس در <a href="/tools/smart-home-scope">ابزار تعیین دامنهٔ خانهٔ هوشمند</a> تعداد نقاط کنترل را برآورد کنید. تعداد تجهیزات، توان کارکرد آفلاین آن‌ها را تأیید نمی‌کند.</p>
+              )}
               <section className="guide-faq">
                 <h2>سوالات متداول</h2>
                 {visibleFaqs.map((faq) => (

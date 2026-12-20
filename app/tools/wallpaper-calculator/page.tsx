@@ -178,7 +178,7 @@ export default function WallpaperCalculatorPage() {
             </div>
             <div>
               <a href="/magazine/wallpaper-guide">راهنمای انتخاب کاغذ دیواری <ArrowUpLeft size={15} /></a>
-              <a href="/category/wallpaper">فروشگاه‌ها و متخصصان <ArrowUpLeft size={15} /></a>
+              <a href="/magazine/wallpaper-primer-sizing-guide">پیش از خرید رول، زیرسازی دیوار را بررسی کنید <ArrowUpLeft size={15} /></a>
               <a href="/category/wallpaper">فروشگاه‌ها و خدمات کاغذ دیواری <ArrowUpLeft size={15} /></a>
             </div>
           </section>

@@ -1,3 +1,4 @@
+import { nationwideEditorialDate, nationwideGuideModifiedAt } from "@/lib/nationwide-editorial-dates";
 import { listServiceSitemapEntries } from "@/lib/server/service-sitemap";
 import type { MetadataRoute } from "next";
 import { guides } from "@/lib/guides";
@@ -8,7 +9,6 @@ const baseUrl = "https://khonenama.ir";
 const seoRefreshDate = "2026-09-25";
 const homepageBrandRefreshDate = "2026-10-18";
 const aboutBrandRefreshDate = "2026-10-16";
-const categoryRefreshDate = "2026-10-15";
 // Fixed date of published content/link changes, never the sitemap request date.
 const sixDomainSeoRefreshDate = "2026-10-04";
 // Published PRs 36–39 changed guide discovery, the homepage and acquisition copy.
@@ -34,21 +34,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: baseUrl + "/karaj/interior-design", lastModified: seoRefreshDate, changeFrequency: "weekly", priority: 0.9 },
     { url: baseUrl + "/karaj/smart-home", lastModified: seoRefreshDate, changeFrequency: "weekly", priority: 0.9 },
     { url: baseUrl + "/karaj/baraghan", lastModified: seoRefreshDate, changeFrequency: "daily", priority: 0.92 },
-    { url: baseUrl + "/category/lighting", lastModified: categoryRefreshDate, changeFrequency: "weekly", priority: 0.8 },
-    { url: baseUrl + "/category/curtain", lastModified: discoveryAndAcquisitionRefreshDate, changeFrequency: "weekly", priority: 0.9 },
-    { url: baseUrl + "/category/flooring", lastModified: "2026-10-16", changeFrequency: "weekly", priority: 0.88 },
-    { url: baseUrl + "/category/carpet", lastModified: categoryRefreshDate, changeFrequency: "weekly", priority: 0.8 },
-    { url: baseUrl + "/category/wallpaper", lastModified: categoryRefreshDate, changeFrequency: "weekly", priority: 0.8 },
-    { url: baseUrl + "/category/interior-design", lastModified: "2026-10-16", changeFrequency: "weekly", priority: 0.8 },
-    { url: baseUrl + "/category/smart-home", lastModified: categoryRefreshDate, changeFrequency: "weekly", priority: 0.86 },
-    { url: baseUrl + "/magazine", lastModified: discoveryAndAcquisitionRefreshDate, changeFrequency: "weekly", priority: 0.86 },
+    { url: baseUrl + "/category/lighting", lastModified: nationwideEditorialDate, changeFrequency: "weekly", priority: 0.8 },
+    { url: baseUrl + "/category/curtain", lastModified: nationwideEditorialDate, changeFrequency: "weekly", priority: 0.9 },
+    { url: baseUrl + "/category/flooring", lastModified: nationwideEditorialDate, changeFrequency: "weekly", priority: 0.88 },
+    { url: baseUrl + "/category/carpet", lastModified: nationwideEditorialDate, changeFrequency: "weekly", priority: 0.8 },
+    { url: baseUrl + "/category/wallpaper", lastModified: nationwideEditorialDate, changeFrequency: "weekly", priority: 0.8 },
+    { url: baseUrl + "/category/interior-design", lastModified: nationwideEditorialDate, changeFrequency: "weekly", priority: 0.8 },
+    { url: baseUrl + "/category/smart-home", lastModified: nationwideEditorialDate, changeFrequency: "weekly", priority: 0.86 },
+    { url: baseUrl + "/magazine", lastModified: nationwideEditorialDate, changeFrequency: "weekly", priority: 0.86 },
     { url: baseUrl + "/tools", lastModified: discoveryAndAcquisitionRefreshDate, changeFrequency: "weekly", priority: 0.8 },
-    { url: baseUrl + "/tools/wallpaper-calculator", lastModified: "2026-10-15", changeFrequency: "monthly", priority: 0.84 },
+    { url: baseUrl + "/tools/wallpaper-calculator", lastModified: nationwideEditorialDate, changeFrequency: "monthly", priority: 0.84 },
     { url: baseUrl + "/tools/curtain-fabric-calculator", lastModified: "2026-10-15", changeFrequency: "monthly", priority: 0.84 },
     { url: baseUrl + "/tools/flooring-estimator", lastModified: "2026-10-15", changeFrequency: "monthly", priority: 0.86 },
     { url: baseUrl + "/tools/smart-home-scope", lastModified: "2026-10-15", changeFrequency: "monthly", priority: 0.84 },
-    { url: baseUrl + "/tools/carpet-estimator", lastModified: "2026-10-15", changeFrequency: "monthly", priority: 0.84 },
-    { url: baseUrl + "/for-business", lastModified: nationwideSellerRefreshDate, changeFrequency: "monthly", priority: 0.72 },
+    { url: baseUrl + "/tools/carpet-estimator", lastModified: nationwideEditorialDate, changeFrequency: "monthly", priority: 0.84 },
+    { url: baseUrl + "/for-business", lastModified: nationwideEditorialDate, changeFrequency: "monthly", priority: 0.72 },
     { url: baseUrl + "/download-app", lastModified: "2026-10-04", changeFrequency: "monthly", priority: 0.64 },
     { url: baseUrl + "/for-business/online-discovery-guide", lastModified: nationwideSellerRefreshDate, changeFrequency: "monthly", priority: 0.74 },
     { url: baseUrl + "/about", lastModified: aboutBrandRefreshDate, changeFrequency: "monthly", priority: 0.5 },
@@ -68,11 +68,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const guidePages: MetadataRoute.Sitemap = guides.map((guide) => ({
     url: baseUrl + "/magazine/" + guide.slug,
-    lastModified: guide.relatedCategory
+    lastModified: nationwideGuideModifiedAt(guide.slug) || (guide.relatedCategory
       ? [sixDomainSeoRefreshDate, guide.modifiedAt || guide.publishedAt || "2026-09-19"].sort().at(-1)
       : refreshedGuides.has(guide.slug)
         ? seoRefreshDate
-        : guide.modifiedAt || guide.publishedAt || "2026-09-19",
+        : guide.modifiedAt || guide.publishedAt || "2026-09-19"),
     changeFrequency: guide.category === "راهنمای محلی" ? "weekly" : "monthly",
     priority: guide.category === "راهنمای محلی" ? 0.82 : 0.76,
   }));
