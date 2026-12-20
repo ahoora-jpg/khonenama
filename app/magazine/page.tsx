@@ -110,8 +110,8 @@ export default function MagazinePage() {
           </section>
 
           <section className="glass-panel" style={{padding:24,marginBlock:24}} aria-labelledby="topic-checks-title">
-            <h2 id="topic-checks-title">برای هر بخش خانه، یک بررسی قبل از انتخاب یا سفارش</h2>
-            <nav aria-label="بررسی عملی هر موضوع دکوراسیون">
+            <h2 id="topic-checks-title">پرسش‌های انتخاب، سفارش و اجرای دکوراسیون</h2>
+            <nav aria-label="راهنمای پرسش‌ها به تفکیک موضوع دکوراسیون">
               <ul>{homeProjectChecks.map((item) => <li key={item.id}><a href={item.href + "#project-check-" + item.id}>{item.topic}: {item.question}</a></li>)}</ul>
             </nav>
             <p><a href={boothProjectCheck.href + "#project-check-" + boothProjectCheck.id}>راهنمای جداگانهٔ صاحبان کسب‌وکار</a></p>

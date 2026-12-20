@@ -35,3 +35,29 @@ test("magazine fragment links and destination anchors use the same domain ids", 
   assert.ok(source("app/tools/wallpaper-calculator/page.tsx").includes('<HomeProjectCheck route="/tools/wallpaper-calculator"'));
   assert.ok(source("app/for-business/page.tsx").includes('<HomeProjectCheck route="/for-business"'));
 });
+
+const supplementSource = source("lib/home-project-answers.ts");
+const supplements = JSON.parse(supplementSource.split("readonly PracticalAnswer[]> = ")[1].trim().slice(0, -1));
+test("supplementary answers are substantive, sourced and not duplicate headings", () => {
+  assert.deepEqual(Object.keys(supplements), all.map(item => item.id));
+  const headings = new Set(all.map(item => item.question));
+  let answerCount = 0;
+  for (const [group, answers] of Object.entries(supplements)) {
+    assert.ok(answers.length >= 2, group);
+    assert.equal(new Set(answers.map(answer => answer.id)).size, answers.length);
+    for (const answer of answers) {
+      assert.match(answer.id, /^[a-z0-9-]+$/);
+      assert.match(answer.question, /؟$/);
+      assert.ok(answer.answer.length > 90);
+      assert.equal(new URL(answer.source).protocol, "https:");
+      assert.ok(!headings.has(answer.question), answer.question);
+      headings.add(answer.question);
+      answerCount++;
+    }
+  }
+  assert.equal(answerCount, 24);
+  const component = source("components/HomeProjectCheck.tsx");
+  assert.ok(component.includes("homeProjectAnswers[match.id]"));
+  assert.ok(component.includes('id={id + "-" + answer.id}'));
+  assert.ok(component.includes("{answer.answer}"));
+});
