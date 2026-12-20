@@ -57,6 +57,7 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
   if (!page) notFound();
 
   const businesses = await listPublishedBusinesses({ categorySlug: page.category.slug, exactCity: page.city.name, limit: 50 });
+  const hasBusinesses = businesses.length > 0;
   const relatedGuides = guides.filter((guide) => guide.relatedCategory === `/category/${page.category.slug}`).slice(0, 3);
   const relatedCities = nationalDiscoveryCitiesForCategory(page.category.slug).filter((city) => city.slug !== page.city.slug).slice(0, 12);
   const decisionGuide = decisionGuides[page.category.slug];
@@ -100,19 +101,21 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
             <Link href="/">خانه</Link><span aria-hidden="true">/</span><Link href={`/category/${page.category.slug}`}>{page.category.label}</Link><span aria-hidden="true">/</span><span>{page.city.name}</span>
           </nav>
           <header className="page-heading">
-            <span className="section-kicker">کسب‌وکارهای منتشرشده</span>
+            <span className="section-kicker">{hasBusinesses ? "کسب‌وکارهای منتشرشده" : "راهنمای انتخاب و استعلام"}</span>
             <h1>{page.category.label} در {page.city.name}</h1>
-            <p>{localIntros[`${page.city.slug}/${page.category.slug}`] ?? `غرفه‌های منتشرشدهٔ این دسته در ${page.city.name} را بر اساس خدمات، محله و نمونه‌کار بررسی کنید.`}</p>
+            <p>{hasBusinesses
+              ? localIntros[`${page.city.slug}/${page.category.slug}`] ?? `غرفه‌های منتشرشدهٔ این دسته در ${page.city.name} را بر اساس خدمات، محله و نمونه‌کار بررسی کنید.`
+              : `برای انتخاب ${page.category.label} در ${page.city.name}، از راهنمای این صفحه برای آماده‌کردن مشخصات پروژه و سؤال‌های استعلام استفاده کنید.`}</p>
             <p>خونه‌نما فروشنده یا مجری نیست. برای سفارش، موجودی یا استعلام با خود کسب‌وکار هماهنگ کنید.</p>
             {isIsfahanFlooring && decisionGuide?.tool && (
               <nav className="national-discovery-city-links" aria-label="دسترسی سریع کفپوش اصفهان">
                 <Link href={decisionGuide.tool}>برآورد متراژ کفپوش</Link>
-                {businesses.length > 0 && <Link href="#businesses-title">دیدن غرفه‌های منتشرشده اصفهان</Link>}
+                {hasBusinesses && <Link href="#businesses-title">دیدن غرفه‌های منتشرشده اصفهان</Link>}
               </nav>
             )}
           </header>
 
-          {businesses.length ? (
+          {hasBusinesses ? (
             <section className="national-discovery-section" aria-labelledby="businesses-title">
               <h2 id="businesses-title">فروشندگان و متخصصان مرتبط</h2>
               <div className="local-intent-grid">
@@ -128,7 +131,7 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
             </section>
           ) : (
             <section className="national-discovery-section category-empty glass-panel" aria-label="نبود غرفهٔ مرتبط">
-              <strong>فهرست غرفهٔ محلی هنوز کامل نیست.</strong>
+              <strong>در حال حاضر غرفهٔ مرتبطی در این صفحه نمایش داده نمی‌شود.</strong>
               <p>
                 برای تصمیم‌گیری از راهنمای انتخاب و ابزارهای این صفحه استفاده کنید؛ با افزودن غرفه‌های واقعی،
                 فهرست همین‌جا کامل‌تر می‌شود.
@@ -145,6 +148,7 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
           {decisionGuide && <section className="national-discovery-section" aria-labelledby="decision-title">
             <h2 id="decision-title">{decisionGuide.title} در {page.city.name}</h2>
             <ul className="national-discovery-service-list">{decisionGuide.items.map((item) => <li key={item}>{item}</li>)}</ul>
+            {isIsfahanFlooring && <p><strong>نمونهٔ متن استعلام کفپوش در اصفهان:</strong> «متراژ تقریبی و محلهٔ پروژه را می‌فرستم. کف فعلی سرامیک است و بعضی بندها فرورفته‌اند. لطفاً هزینهٔ متریال، اصلاح زیرکار و نصب را جداگانه بگویید. مسیر ورود بسته‌ها و دسترسی آسانسور را هم پیش از هماهنگی بررسی کنیم.»</p>}
             {decisionGuide.tool && <p><Link href={decisionGuide.tool}>استفاده از ابزار برآورد اولیه</Link></p>}
           </section>}
 
