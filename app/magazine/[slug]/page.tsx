@@ -17,6 +17,10 @@ const SHEET_WALLCOVERING_GUIDES = new Set([
 ]);
 
 const SEO_METADATA_OVERRIDES: Record<string, { title?: string; description?: string }> = {
+  "thermowall-guide": {
+    title: "دیوارپوش ترمووال چیست؟ تفاوت MDF، چوب و پلیمر و نکات نصب",
+    description: "ترمووال چوبی، MDF و پلیمری را برای دیوار پشت تلویزیون یا فضای مرطوب مقایسه کنید؛ زیرسازی، مسیر کابل و جزئیات نصب را پیش از سفارش بررسی کنید.",
+  },
   "flooring-karaj-guide": { title: "پارکت و لمینت کرج | خرید، نصب و هزینه" },
   "curtain-cleaning-guide": { title: "تمیز کردن پرده زبرا و شید | راهنمای نظافت" },
   "carpet-karaj-guide": { title: "موکت کرج | خرید، متراژ و نصب" },
@@ -482,6 +486,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
                   <Calculator size={18} />
                   <h3>ابعاد و نقشه برش دیوارپوش را آماده کنید</h3>
                   <p>عرض و ارتفاع دیوار، اندازه و پوشش مؤثر پنل، جهت طرح و بازشوها را با مجری تأیید کنید؛ محاسبه تعداد رول کاغذ دیواری برای ورق، پنل یا پوستر سفارشی مناسب نیست.</p>
+                  {guide.slug === "thermowall-guide" && <p><a href="/category/wallpaper">انواع دیوارپوش و خدمات مرتبط</a> را به‌عنوان گزینه‌های جایگزین مقایسه کنید.</p>}
                   <a href="/category/wallpaper#businesses">فروشندگان و مجریان دیوارپوش <ArrowUpLeft size={15} /></a>
                 </div>
               )}

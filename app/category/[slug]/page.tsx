@@ -20,6 +20,44 @@ import SellerInvitation from "@/components/SellerInvitation";
 // Published booths must appear without rebuilding a category page.
 export const dynamic = "force-dynamic";
 
+const projectDecisionPaths: Record<string, { guide: string; title: string; brief: string }> = {
+  "curtain": {
+    "guide": "curtain-track-vs-rod-guide",
+    "title": "قبل از انتخاب پارچه، ریل یا میل‌پرده را بررسی کنید",
+    "brief": "عرض بازشو، جای ریل، نوع باز و بسته شدن و نیاز به نصب"
+  },
+  "flooring": {
+    "guide": "flooring-types-guide",
+    "title": "قبل از سفارش، کفپوش را متناسب با رطوبت و تردد انتخاب کنید",
+    "brief": "متراژ خالص، جنس کف قبلی، رطوبت، نیاز به قرنیز و زیرسازی"
+  },
+  "carpet": {
+    "guide": "roll-carpet-vs-carpet-tile",
+    "title": "قبل از اندازه‌گیری، بین موکت رول و تایل تصمیم بگیرید",
+    "brief": "ابعاد هر فضا، عرض رول یا ابعاد تایل، نوع تردد و نیاز به جمع‌آوری پوشش قبلی"
+  },
+  "wallpaper": {
+    "guide": "wallpaper-vs-wallpanel",
+    "title": "اول برای این دیوار بین کاغذدیواری و پنل مقایسه کنید",
+    "brief": "عرض و ارتفاع دیوار، شرایط سطح، بازشوها و الگوی تکرار طرح"
+  },
+  "interior-design": {
+    "guide": "interior-design-process",
+    "title": "اول معلوم کنید طراحی می‌خواهید یا اجرا هم در محدوده است",
+    "brief": "پلان، عکس سه زاویه، فضاهای اولویت‌دار، اقلامی که باید حفظ شوند و محدودهٔ اجرا"
+  },
+  "smart-home": {
+    "guide": "smart-home-without-internet-guide",
+    "title": "اول مشخص کنید چه کارهایی باید بدون اینترنت هم انجام شود",
+    "brief": "تجهیزات فعلی، اندازه ساختمان، نیاز به کنترل دستی و الزامات کارکرد آفلاین"
+  },
+  "lighting": {
+    "guide": "interior-lighting-guide",
+    "title": "نور عمومی، نور کار و نور تأکیدی را جدا طراحی کنید",
+    "brief": "ابعاد فضا، ارتفاع سقف، محل برق فعلی و کاربرد هر بخش"
+  }
+};
+
 const categoryPillars = [
   {slug:"lighting",label:"نورپردازی داخلی"},
   { slug: "curtain", label: "پرده و متعلقات" },
@@ -89,6 +127,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   const relatedGuides = guideSlugs
     .map((guideSlug) => guides.find((guide) => guide.slug === guideSlug))
     .filter((guide): guide is (typeof guides)[number] => Boolean(guide));
+  const decisionPath = projectDecisionPaths[slug];
+  const decisionGuide = relatedGuides.find((guide) => guide.slug === decisionPath?.guide);
   const aiAnswers = getAiSearchContent(slug);
   const visual = getCategoryVisual(slug);
 
@@ -185,6 +225,22 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
             <span> / </span><a href="#category-guides">راهنمای انتخاب و مقایسه</a>
             {contentPath?.tool && <><span> / </span><a href={contentPath.tool.href}>{contentPath.tool.label}</a></>}
           </nav>
+
+          {decisionPath && decisionGuide && (
+            <section className="category-tool-card glass-panel" aria-labelledby="category-project-brief">
+              <span className="section-kicker">از انتخاب تا استعلام</span>
+              <h2 id="category-project-brief">{decisionPath.title}</h2>
+              <ol>
+                <li><a href={"/magazine/" + decisionGuide.slug}>{decisionGuide.title}</a></li>
+                {contentPath?.tool && <li><a href={contentPath.tool.href}>{contentPath.tool.label}</a>؛ نتیجه ابزار فقط برآورد اولیه است.</li>}
+                <li>{decisionPath.brief} را ثبت کنید. برای استعلام، همین مشخصات را به هر کسب‌وکار بدهید تا پیشنهادها بر مبنای یکسان باشند.</li>
+              </ol>
+              <p><a href="#businesses">غرفه‌های منتشرشده را ببینید</a>. برای پوشش شهر، موجودی و شرایط اجرا مستقیم با کسب‌وکار تماس بگیرید.</p>
+              {slug === "wallpaper" && <p>برای دیوار شاخص یا پشت تلویزیون، <a href="/magazine/thermowall-guide">جنس و زیرسازی دیوارپوش ترمووال</a> را پیش از سفارش بررسی کنید.</p>}
+              {slug === "flooring" && nationalCities.some((city) => city.slug === "isfahan") && <p>برای پروژه در اصفهان، <a href={nationalDiscoveryPath("isfahan", "flooring")}>راهنمای محلی کفپوش اصفهان</a> را ببینید و محدودهٔ نصب را با مجری هماهنگ کنید.</p>}
+              <p>در این حوزه کار می‌کنید؟ <a href="/for-business">شرایط معرفی کسب‌وکار در خونه‌نما</a> را ببینید و شهر خدمت و نمونه‌کار واقعی خود را معرفی کنید.</p>
+            </section>
+          )}
 
           {aiAnswers.length > 0 && (
             <section className="category-results" aria-labelledby="decision-answers-heading">
