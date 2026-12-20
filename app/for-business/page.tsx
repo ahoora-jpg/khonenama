@@ -1,3 +1,4 @@
+import HomeProjectCheck from "@/components/HomeProjectCheck";
 import { safeJsonLd } from "@/lib/safe-json-ld";
 import type { Metadata } from "next";
 import Header from "@/components/Header";
@@ -277,6 +278,8 @@ export default function ForBusinessPage() {
           </div>
         </div>
       </section>
+
+      <div className="shell"><HomeProjectCheck route="/for-business" /></div>
 
       <section className="section business-faq-section" id="seller-faq">
         <div className="shell business-faq-layout">
