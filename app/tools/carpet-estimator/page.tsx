@@ -139,7 +139,7 @@ export default function CarpetEstimatorPage() {
             </div>
             <div>
               <a href="/magazine/carpet-buying-guide">راهنمای خرید موکت <ArrowUpLeft size={15} /></a>
-              <a href="/category/carpet">فروشگاه‌ها و متخصصان <ArrowUpLeft size={15} /></a>
+              <a href="/magazine/roll-carpet-vs-carpet-tile">مقایسه پرت، نصب و تعمیر رول و تایل <ArrowUpLeft size={15} /></a>
               <a href="/category/carpet">فروشگاه‌ها و خدمات موکت <ArrowUpLeft size={15} /></a>
             </div>
           </section>
