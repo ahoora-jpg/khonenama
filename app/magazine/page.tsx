@@ -58,6 +58,13 @@ const collectionJsonLd = {
   },
 };
 
+const renovationSteps = [
+  { title: "دامنهٔ پروژه را مشخص کنید", text: "فهرست اتاق‌ها و چیزهایی را که قرار است بمانند تهیه کنید. جای کابینت، کمد و وسایل ثابت را روی پلان بزنید؛ اگر قرار است تأسیسات یا دیوار تغییر کند، پیش از خرید مصالح با متخصص مشورت کنید.", href: "#guide-path-interior-design", label: "راهنمای طراحی داخلی" },
+  { title: "نور و زیرساخت را قبل از پوشش‌ها بررسی کنید", text: "جای چراغ‌ها، کلیدها و برق پردهٔ برقی را قبل از رنگ، دیوارپوش یا بستن سقف با مجری هماهنگ کنید. رطوبت و ناهمواری سطح هم باید پیش از نصب رفع شود.", href: "#guide-path-lighting", label: "راهنمای نورپردازی داخلی" },
+  { title: "برای کف و دیوار جداگانه اندازه بگیرید", text: "برای استعلام کف، مساحت خالص، پرت و زیرسازی را جدا بنویسید. برای دیوار، عرض و ارتفاع، بازشوها و تکرار طرح را ثبت کنید.", href: "#guide-path-flooring", label: "راهنمای کفپوش و محاسبه متراژ" },
+  { title: "پرده و جزئیات را با اندازهٔ نهایی انتخاب کنید", text: "بعد از روشن شدن ارتفاع نهایی سقف و کف، عمق جای ریل، عرض پنجره و محل باز شدن پرده را کنترل کنید.", href: "#guide-path-curtain", label: "راهنمای پرده و اندازه‌گیری" },
+];
+
 export default function MagazinePage() {
   const usedImageSrc = new Set<string>();
 
@@ -82,6 +89,23 @@ export default function MagazinePage() {
             <h2 id="minimal-featured"><a href="/magazine/minimalist-curtain-guide">پرده مینیمال؛ آیا میل‌پرده قبلی مناسب است؟</a></h2>
             <p>تفاوت ریل موج‌دار، لغزنده و نوار دوخت با میل‌پرده معمولی؛ چه زمانی باید یراق عوض شود و کیفیت آن چه اثری روی حرکت پرده دارد؟</p>
             <a href="/magazine/minimalist-curtain-guide">خواندن راهنمای کامل پرده مینیمال</a>
+          </section>
+
+          <section className="glass-panel" style={{padding:24,marginBlock:24}} aria-labelledby="renovation-path-title">
+            <span className="section-kicker">راهنمای سراسری برنامه‌ریزی پروژه</span>
+            <h2 id="renovation-path-title">بازسازی و دکوراسیون خانه را از کجا شروع کنیم؟</h2>
+            <p>تا ترتیب اجرا، اندازه‌گیری و محدودهٔ خدمات روشن نشده، سفارش ندهید. این مسیر برای برنامه‌ریزی است؛ خونه‌نما فروشنده یا مجری پروژه نیست.</p>
+            <ol>
+              {renovationSteps.map((step) => (
+                <li key={step.href}>
+                  <h3>{step.title}</h3>
+                  <p>{step.text} <a href={step.href}>{step.label}</a></p>
+                </li>
+              ))}
+            </ol>
+            <p>برای جزئیات بیشتر: <a href="#guide-path-wallpaper">انتخاب دیوارپوش</a>، <a href="#guide-path-carpet">انتخاب موکت</a> و <a href="#guide-path-smart-home">برنامه‌ریزی خانهٔ هوشمند</a>.</p>
+            <p>برای مقایسهٔ مجریان، مشخصات یکسان، شهر یا محله، اقلامی که باید حفظ شوند و درخواست تفکیک مصالح، حمل و اجرت را برای هر کسب‌وکار بفرستید. نبود غرفه به معنی نبود خدمات در شهر شما نیست.</p>
+            <p>در حوزهٔ دکوراسیون فعالیت می‌کنید؟ <a href="/register-business">غرفه بسازید</a> و شهر، خدمات واقعی و نمونه‌کار خود را ثبت کنید.</p>
           </section>
 
           <section aria-labelledby="content-paths-title">
