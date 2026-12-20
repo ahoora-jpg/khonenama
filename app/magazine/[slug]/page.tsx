@@ -1,3 +1,4 @@
+import { nationwideGuideModifiedAt } from "@/lib/nationwide-editorial-dates";
 import { safeJsonLd } from "@/lib/safe-json-ld";
 import type { Metadata } from "next";
 import Header from "@/components/Header";
@@ -199,9 +200,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!guide) return {};
   const visual = getGuideVisual(guide.category, guide.slug);
   const isCurtainInstallation = guide.slug === CURTAIN_INSTALLATION_SLUG;
-  const modifiedAt = isCurtainInstallation
+  const modifiedAt = nationwideGuideModifiedAt(guide.slug) || (isCurtainInstallation
     ? guide.modifiedAt || CURTAIN_INSTALLATION_MODIFIED_AT
-    : guide.modifiedAt || guide.publishedAt;
+    : guide.modifiedAt || guide.publishedAt);
   const seoOverride = SEO_METADATA_OVERRIDES[guide.slug];
   const metadataTitle = seoOverride?.title || guide.title;
   const metadataDescription = seoOverride?.description || guide.excerpt;
@@ -238,9 +239,9 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
   if (!guide) notFound();
   const visual = getGuideVisual(guide.category, guide.slug);
   const isCurtainInstallation = guide.slug === CURTAIN_INSTALLATION_SLUG;
-  const modifiedAt = isCurtainInstallation
+  const modifiedAt = nationwideGuideModifiedAt(guide.slug) || (isCurtainInstallation
     ? guide.modifiedAt || CURTAIN_INSTALLATION_MODIFIED_AT
-    : guide.modifiedAt || guide.publishedAt || "2026-09-19";
+    : guide.modifiedAt || guide.publishedAt || "2026-09-19");
   const fallbackQuickAnswer = [guide.sections[0]?.paragraphs?.[0], guide.sections[1]?.paragraphs?.[0]]
     .filter(Boolean)
     .join(" ");
@@ -444,6 +445,13 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
                 );
               })}
 
+              {guide.slug === "interior-design-process" && (
+                <section aria-labelledby="cabinet-equivalent-quotes">
+                  <h2 id="cabinet-equivalent-quotes">برای مقایسه دو پیشنهاد کابینت چه چیزهایی را مکتوب بخواهیم؟</h2>
+                  <p>با یک پلان و اندازهٔ یکسان استعلام بگیرید. جنس بدنه را از مغزی و روکش در جدا بنویسید؛ نوار لبهٔ نمایان، نوع صفحهٔ روی کابینت، بدنهٔ زیر سینک و برند یا مدل لولا و ریل را هم مشخص کنید. عبارت کلی «کابینت MDF» به‌تنهایی این تفاوت‌ها را نشان نمی‌دهد.</p>
+                  <p>جمع‌کردن و حمل کابینت قبلی، ساخت، نصب، برش جای سینک و کارهای برق یا لوله‌کشی را جدا مشخص کنید. برای تحویل، تراز درها و کشوها، کیفیت لبه‌ها، دسترسی به شیرها و فهرست موارد اصلاحی را با مجری مرور کنید. اگر نور زیر کابینت دارید، <a href="/magazine/interior-lighting-guide#countertop-lighting-check">محل کابل و آزمون نور سطح کار</a> را پیش از ساخت هماهنگ کنید.</p>
+                </section>
+              )}
               {guide.slug === "interior-lighting-guide" && (
                 <section aria-labelledby="countertop-lighting-check">
                   <h2 id="countertop-lighting-check">نور زیر کابینت را چطور قبل از ساخت و هنگام تحویل بررسی کنیم؟</h2>
