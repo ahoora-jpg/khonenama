@@ -1,3 +1,4 @@
+import { boothProjectCheck, homeProjectChecks } from "@/lib/home-project-checks";
 import { safeJsonLd } from "@/lib/safe-json-ld";
 import type { Metadata } from "next";
 import Header from "@/components/Header";
@@ -106,6 +107,14 @@ export default function MagazinePage() {
             <p>برای جزئیات بیشتر: <a href="#guide-path-wallpaper">انتخاب دیوارپوش</a>، <a href="#guide-path-carpet">انتخاب موکت</a> و <a href="#guide-path-smart-home">برنامه‌ریزی خانهٔ هوشمند</a>.</p>
             <p>برای مقایسهٔ مجریان، مشخصات یکسان، شهر یا محله، اقلامی که باید حفظ شوند و درخواست تفکیک مصالح، حمل و اجرت را برای هر کسب‌وکار بفرستید. نبود غرفه به معنی نبود خدمات در شهر شما نیست.</p>
             <p>در حوزهٔ دکوراسیون فعالیت می‌کنید؟ <a href="/register-business">غرفه بسازید</a> و شهر، خدمات واقعی و نمونه‌کار خود را ثبت کنید.</p>
+          </section>
+
+          <section className="glass-panel" style={{padding:24,marginBlock:24}} aria-labelledby="topic-checks-title">
+            <h2 id="topic-checks-title">برای هر بخش خانه، یک بررسی قبل از انتخاب یا سفارش</h2>
+            <nav aria-label="بررسی عملی هر موضوع دکوراسیون">
+              <ul>{homeProjectChecks.map((item) => <li key={item.id}><a href={item.href + "#project-check-" + item.id}>{item.topic}: {item.question}</a></li>)}</ul>
+            </nav>
+            <p><a href={boothProjectCheck.href + "#project-check-" + boothProjectCheck.id}>راهنمای جداگانهٔ صاحبان کسب‌وکار</a></p>
           </section>
 
           <section aria-labelledby="content-paths-title">

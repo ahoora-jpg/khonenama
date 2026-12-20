@@ -1,3 +1,4 @@
+import HomeProjectCheck from "@/components/HomeProjectCheck";
 import { safeJsonLd } from "@/lib/safe-json-ld";
 import ToolReadingPath from "@/components/ToolReadingPath";
 import type { Metadata } from "next";
@@ -169,6 +170,8 @@ export default function WallpaperCalculatorPage() {
               </details>
             </div>
           </section>
+
+          <HomeProjectCheck route="/tools/wallpaper-calculator" />
 
           <section className="wallpaper-tool-next glass-panel">
             <div>
