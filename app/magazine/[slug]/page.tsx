@@ -1,3 +1,4 @@
+import HomeProjectCheck from "@/components/HomeProjectCheck";
 import { nationwideGuideModifiedAt } from "@/lib/nationwide-editorial-dates";
 import { safeJsonLd } from "@/lib/safe-json-ld";
 import type { Metadata } from "next";
@@ -472,6 +473,8 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
               {guide.slug === "smart-home-without-internet-guide" && (
                 <p>پیش از سفارش، سناریوهای ضروری آفلاین را یادداشت کنید و سپس در <a href="/tools/smart-home-scope">ابزار تعیین دامنهٔ خانهٔ هوشمند</a> تعداد نقاط کنترل را برآورد کنید. تعداد تجهیزات، توان کارکرد آفلاین آن‌ها را تأیید نمی‌کند.</p>
               )}
+              <HomeProjectCheck route={"/magazine/" + guide.slug} />
+
               <section className="guide-faq">
                 <h2>سوالات متداول</h2>
                 {visibleFaqs.map((faq) => (
