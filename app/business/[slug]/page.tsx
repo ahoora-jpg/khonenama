@@ -1,3 +1,4 @@
+import { buildBusinessProfileSeo } from "@/lib/business-profile-seo";
 import { safeJsonLd } from "@/lib/safe-json-ld";
 import { businessModelNames } from "@/lib/server/business-models";
 import GalleryModelChoice from "@/components/GalleryModelChoice";
@@ -24,15 +25,6 @@ import { notFound, permanentRedirect } from "next/navigation";
 
 // Subscription visibility must be evaluated at request time, including at expiry.
 export const dynamic = "force-dynamic";
-
-const categorySeoLabels: Record<string, string> = {
-  curtain: "پرده و خدمات پرده",
-  flooring: "پارکت و کفپوش",
-  carpet: "موکت",
-  wallpaper: "کاغذ دیواری و دیوارپوش",
-  "interior-design": "طراحی و دکوراسیون داخلی",
-  "smart-home": "خانه هوشمند و پرده برقی",
-};
 
 const resolveBusiness = cache(async (slug: string) => {
   const demo = getBusiness(slug);
@@ -112,20 +104,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const business = await resolveBusiness(slug);
   if (!business) return {};
 
-  const serviceLabel = categorySeoLabels[business.category || ""] || "خدمات دکوراسیون داخلی";
-  const locationLabel = [business.area, business.city].filter(Boolean).join("، ");
-  const title = business.name + " | " + serviceLabel + (locationLabel ? " در " + locationLabel : "") + " | خونه نما";
-  const description = business.description || ("پروفایل " + business.name + "؛ " + serviceLabel + (locationLabel ? " در " + locationLabel : "") + "، خدمات، تصاویر، اطلاعات تماس و راه‌های دریافت پیشنهاد قیمت در خونه نما.");
+  const { title, description, canonical } = buildBusinessProfileSeo(business);
 
   return {
     title: { absolute: title },
     description,
-    alternates: { canonical: "/business/" + slug },
+    alternates: { canonical },
     robots: isInternalTestBusinessSlug(slug) ? { index: false, follow: false } : undefined,
     openGraph: {
       title,
       description,
-      url: "https://khonenama.ir/business/" + slug,
+      url: "https://khonenama.ir" + canonical,
       locale: "fa_IR",
       type: "website",
       images: business.media[0]?.url ? [{ url: business.media[0].url, alt: business.media[0].altText || business.name }] : undefined,
@@ -145,10 +134,11 @@ export default async function BusinessPage({ params, searchParams }: { params: P
     notFound();
   }
 
+  const seo = buildBusinessProfileSeo(business);
   const modelNames = business.source === "d1" ? await businessModelNames((env as any).DB,business.id) : [];
   const albums = business.source === "d1" ? await listPublicBusinessAlbums((env as any).DB, business.id, business.planCode, business.media.map((m:any)=>m.id)) : [];
-  const liveRelated = business.category
-    ? await listPublishedBusinesses({ categorySlug: business.category, city: business.city, limit: 6 })
+  const liveRelated = business.category && business.city.trim()
+    ? await listPublishedBusinesses({ categorySlug: business.category, exactCity: business.city.trim(), limit: 6 })
     : [];
   const relatedLive = liveRelated
     .filter((item) => item.slug !== business.slug)
@@ -164,7 +154,7 @@ export default async function BusinessPage({ params, searchParams }: { params: P
       demo: false,
     }));
   const relatedSlugs = new Set(relatedLive.map((item) => item.slug));
-  const relatedDemo = demoBusinesses
+  const relatedDemo = business.source === "demo" ? demoBusinesses
     .filter(
       (item) =>
         item.slug !== business.slug &&
@@ -181,7 +171,7 @@ export default async function BusinessPage({ params, searchParams }: { params: P
       reviewCount: item.reviewCount,
       coverUrl: item.media?.find((media) => media.cover)?.url || item.media?.[0]?.url || "",
       demo: true,
-    }));
+    })) : [];
   const relatedBusinesses = [...relatedLive, ...relatedDemo].slice(0, 4);
 
   const localBusinessJsonLd = {
@@ -200,7 +190,7 @@ export default async function BusinessPage({ params, searchParams }: { params: P
       streetAddress: business.address || business.area,
       addressCountry: "IR",
     },
-    areaServed: business.city,
+    areaServed: business.serviceAreas.length ? business.serviceAreas : undefined,
     aggregateRating: business.reviewCount > 0 ? {
       "@type": "AggregateRating",
       ratingValue: business.rating,
@@ -259,13 +249,15 @@ export default async function BusinessPage({ params, searchParams }: { params: P
                       <span className="plan-public-badge is-premium"><Crown size={14} /> اشتراک ویژه</span>
                     )}
                   </div>
+                  {business.source === "d1" && seo.summary && <p>{seo.summary}</p>}
+                  {business.source === "d1" && seo.servicesText && <p>خدمات ثبت‌شده: {seo.servicesText}</p>}
                   <div style={{marginTop:12}}><strong style={{fontSize:16}}>معرفی و شرایط همکاری</strong><p style={{whiteSpace:"pre-wrap",fontSize:17,lineHeight:1.9,overflowWrap:"anywhere"}}>{business.description}</p></div>
                 </div>
                 {PAID_PLANS_PUBLICLY_VISIBLE && business.planCode === "premium" && <span className="featured-tag profile-featured">جایگاه ویژه</span>}
               </div>
 
               <div className="profile-meta-grid">
-                <div><MapPin size={17} /><span><strong>موقعیت</strong><small>{business.city}، {business.area}</small></span></div>
+                <div><MapPin size={17} /><span><strong>موقعیت</strong><small>{seo.location || "موقعیت درج نشده"}</small></span></div>
                 <a href="#reviews"><Star size={17} fill={business.reviewCount ? "currentColor" : "none"} /><span><strong>{business.reviewCount ? business.rating : "بدون امتیاز"}</strong><small>{business.reviewCount ? business.reviewCount + " نظر" : "اولین نظر را ثبت کنید"}</small></span></a>
               </div>
 
