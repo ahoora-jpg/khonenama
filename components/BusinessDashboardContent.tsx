@@ -79,6 +79,8 @@ export default function BusinessDashboardContent() {
 
     async function loadProfile() {
       try {
+        // Preserve the existing automatic offer, but claim it using an authenticated mutation.
+        await fetch("/api/me/business/welcome-trial?action=claim", { method:"POST", cache:"no-store" }).catch(()=>{});
         const response = await fetch("/api/me/business", { cache: "no-store" });
         if (response.status === 401) {
           window.location.replace("/business/login?next=/dashboard");

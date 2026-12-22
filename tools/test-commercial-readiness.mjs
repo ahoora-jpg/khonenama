@@ -24,7 +24,7 @@ for (const status of ['draft', 'pending', 'suspended', 'published']) {
       return {
         bind() { return this; },
         async first() {
-          if (sql.startsWith('SELECT b.id, b.slug')) return { id: 1, slug: 'real-vendor', name: 'Vendor', description: 'Complete description', city: 'City', area: 'Area', address: 'Address', phone: 'Phone', status };
+          if (sql.startsWith('SELECT b.id, b.slug')) return { id: 1, slug: 'business-legacy', name: 'Vendor', description: 'Complete description', city: 'City', area: 'Area', address: 'Address', phone: 'Phone', status };
           return { count: 0 };
         },
         async all() { return { results: [{ id: 1 }] }; },
@@ -42,7 +42,8 @@ for (const status of ['draft', 'pending', 'suspended', 'published']) {
     const response = await route.GET(new Request('https://khonenama.ir/api/me/business'));
     assert.equal(response.status, 200);
     assert.equal((await response.json()).business.status, status);
-    assert.ok(!queries.some((sql) => sql.startsWith('UPDATE businesses')));
+    assert.equal((await route.GET(new Request('https://khonenama.ir/api/me/business')).then(r=>r.json())).business.slug, 'business-legacy');
+    assert.ok(queries.every((sql) => /^SELECT\b/i.test(sql)), 'profile handler must only issue SELECTs');
   });
 }
 

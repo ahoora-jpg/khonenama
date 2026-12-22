@@ -2,8 +2,6 @@ import { installmentBusinessIds, setInstallmentOption } from "@/lib/server/busin
 import { env } from "cloudflare:workers";
 import { recordConversion } from "@/lib/server/conversion-metrics";
 import { getBusinessSession } from "@/lib/server/business-session";
-import { createUniqueBusinessSlug } from "@/lib/business-slug";
-import { welcomeTrial } from "@/lib/server/welcome-trial";
 
 function cleanText(value: unknown, max = 500) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -28,28 +26,13 @@ export async function GET(request: Request) {
     return Response.json({ ok: false, error: "BUSINESS_NOT_FOUND" }, { status: 404 });
   }
 
-  if (String(business.slug || "").startsWith("business-")) {
-    try {
-      await db.prepare(
-        "CREATE TABLE IF NOT EXISTS business_slug_history (old_slug TEXT PRIMARY KEY, business_id INTEGER NOT NULL, replaced_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
-      ).run();
-      const newSlug = await createUniqueBusinessSlug(db, String(business.name || "business"), String(business.city || ""));
-      if (newSlug && newSlug !== business.slug) {
-        await db.batch([
-          db.prepare("INSERT OR IGNORE INTO business_slug_history (old_slug, business_id) VALUES (?, ?)").bind(business.slug, business.id),
-          db.prepare("UPDATE businesses SET slug = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(newSlug, business.id),
-        ]);
-        business.slug = newSlug;
-      }
-    } catch (error) {
-      console.warn("automatic business slug cleanup failed", error);
-    }
-  }
-
-  await db.prepare("CREATE TABLE IF NOT EXISTS business_admin_actions(id INTEGER PRIMARY KEY AUTOINCREMENT,business_id INTEGER,business_name TEXT,business_slug TEXT,action TEXT NOT NULL,previous_status TEXT,reason TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-  const moderation = await db.prepare("SELECT reason,created_at FROM business_admin_actions WHERE business_id=? AND action='remove' ORDER BY id DESC LIMIT 1").bind(business.id).first();
+  // Profile reads must not rename public links, create tables or grant subscriptions.
+  // The moderation log may not yet exist on a fresh installation.
+  const moderation = await db.prepare("SELECT reason,created_at FROM business_admin_actions WHERE business_id=? AND action='remove' ORDER BY id DESC LIMIT 1").bind(business.id).first().catch((error: unknown) => {
+    if (String(error).includes("no such table")) return null;
+    throw error;
+  });
   const reviewNote = await db.prepare("SELECT reviewer_note,status FROM verification_requests WHERE business_id=? AND kind='business' ORDER BY id DESC LIMIT 1").bind(business.id).first();
-  await welcomeTrial(db, business.id, session.user_id);
   const [servicesResult, areasResult, planResult, leadCount, mediaCount] = await Promise.all([
     db
       .prepare(
