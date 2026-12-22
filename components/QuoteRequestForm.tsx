@@ -92,7 +92,7 @@ export default function QuoteRequestForm({
     if(hasModel && measurement(width)===null){setMessage("عرض را به متر وارد کنید؛ مثلاً ۳ یا ۳٫۵.");return;}
     if(height.trim() && measurement(height)===null){setMessage("ارتفاع را به متر وارد کنید.");return;}
     if (!hasModel && requestText.trim().length < 10) {
-      setMessage("لطفاً کمی بیشتر درباره نیازتان توضیح دهید.");
+      setMessage("توضیح درخواست باید دست‌کم ۱۰ نویسه باشد؛ مثلاً «نصب پرده برای دو پنجره».");
       return;
     }
 
@@ -177,20 +177,20 @@ export default function QuoteRequestForm({
         <div>
           <span className="section-kicker">استعلام خصوصی</span>
           <h3>از {businessName} قیمت بگیر</h3>
-          <p>درخواست مستقیماً وارد پنل همین کسب‌وکار می‌شود.</p>
+          <p>درخواست مستقیماً وارد پنل همین کسب‌وکار می‌شود. برای استعلام، انتخاب مدل یا وارد کردن بودجه لازم نیست.</p>
         </div>
       </div>
 
       <div className="quote-form-grid">
         <div className="quote-wide">
-          {selectedModel ? <div className="quote-selected-model"><img src={selectedModel.url} alt={selectedModel.altText || "مدل انتخابی"} width={88} height={88}/><strong>{selectedModel.altText || "مدل انتخابی"} · <span dir="ltr">{modelCode(selectedModel.id)}</span></strong><button type="button" className="pill-button" onClick={()=>setSelectedModelId(null)}>تغییر مدل</button></div> : <label><span>مدل دلخواه</span><input list={"model-names-"+businessSlug} value={modelName} maxLength={100} onChange={e=>setModelName(e.target.value)} placeholder="از فهرست انتخاب کنید یا نام مدل را بنویسید"/><datalist id={"model-names-"+businessSlug}>{modelNames.map(name=><option key={name} value={name}/>)}</datalist></label>}
+          {selectedModel ? <div className="quote-selected-model"><img src={selectedModel.url} alt={selectedModel.altText || "مدل انتخابی"} width={88} height={88}/><strong>{selectedModel.altText || "مدل انتخابی"} · <span dir="ltr">{modelCode(selectedModel.id)}</span></strong><button type="button" className="pill-button" onClick={()=>setSelectedModelId(null)}>تغییر مدل</button></div> : <label><span>مدل دلخواه (اختیاری)</span><input list={"model-names-"+businessSlug} value={modelName} maxLength={100} onChange={e=>setModelName(e.target.value)} placeholder="از فهرست انتخاب کنید یا نام مدل را بنویسید"/><datalist id={"model-names-"+businessSlug}>{modelNames.map(name=><option key={name} value={name}/>)}</datalist></label>}
           {!selectedModel && models.length>0 && <a href="#gallery">یا یک عکس از گالری انتخاب کنید</a>}
         </div>
-        {hasModel && <label><span>عرض (متر)</span><input required inputMode="decimal" dir="ltr" maxLength={10} value={width} onChange={e=>setWidth(e.target.value)} placeholder="مثلاً 3.5"/></label>}
-        <label><span>نام شما</span><input autoComplete="name" maxLength={120} value={customerName} onChange={e=>setCustomerName(e.target.value)} /></label>
-        <label><span>شماره همراه</span><input autoComplete="tel" type="tel" dir="ltr" inputMode="tel" value={customerPhone} onChange={e=>setCustomerPhone(e.target.value)} placeholder="09..."/></label>
+        {hasModel && <label><span>عرض مدل انتخابی (متر، ضروری)</span><input required inputMode="decimal" dir="ltr" maxLength={10} value={width} onChange={e=>setWidth(e.target.value)} placeholder="مثلاً 3.5"/></label>}
+        <label><span>نام شما (ضروری)</span><input autoComplete="name" maxLength={120} value={customerName} onChange={e=>setCustomerName(e.target.value)} /></label>
+        <label><span>شماره همراه (ضروری)</span><input autoComplete="tel" type="tel" dir="ltr" inputMode="tel" value={customerPhone} onChange={e=>setCustomerPhone(e.target.value)} placeholder="مثلاً 0912XXXXXXX"/></label>
         <label className="quote-honeypot" aria-hidden="true"><span>وب‌سایت</span><input tabIndex={-1} autoComplete="off" value={website} onChange={e=>setWebsite(e.target.value)}/></label>
-        {!hasModel && <label className="quote-wide"><span>چه خدمتی می‌خواهید؟</span><textarea value={requestText} maxLength={1000} onChange={e=>setRequestText(e.target.value)} rows={2} placeholder="نیازتان را کوتاه بنویسید"/></label>}
+        {!hasModel && <label className="quote-wide"><span>چه خدمتی می‌خواهید؟ (ضروری)</span><textarea value={requestText} maxLength={1000} onChange={e=>setRequestText(e.target.value)} rows={2} placeholder="مثلاً برای دو پنجره، پرده و نصب می‌خواهم."/></label>}
       </div>
       <details className="quote-extra-fields"><summary>اطلاعات بیشتر (اختیاری)</summary><div className="quote-form-grid">
         {hasModel && <label><span>ارتفاع (متر، اختیاری)</span><input inputMode="decimal" dir="ltr" maxLength={10} value={height} onChange={e=>setHeight(e.target.value)}/></label>}
