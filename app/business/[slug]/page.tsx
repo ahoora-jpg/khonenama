@@ -251,14 +251,8 @@ export default async function BusinessPage({ params, searchParams }: { params: P
                   </div>
                   {business.source === "d1" && seo.summary && <p>{seo.summary}</p>}
                   {business.source === "d1" && seo.servicesText && <p>خدمات ثبت‌شده: {seo.servicesText}</p>}
-                  <div style={{marginTop:12}}><strong style={{fontSize:16}}>معرفی و شرایط همکاری</strong><p style={{whiteSpace:"pre-wrap",fontSize:17,lineHeight:1.9,overflowWrap:"anywhere"}}>{business.description}</p></div>
                 </div>
                 {PAID_PLANS_PUBLICLY_VISIBLE && business.planCode === "premium" && <span className="featured-tag profile-featured">جایگاه ویژه</span>}
-              </div>
-
-              <div className="profile-meta-grid">
-                <div><MapPin size={17} /><span><strong>موقعیت</strong><small>{seo.location || "موقعیت درج نشده"}</small></span></div>
-                <a href="#reviews"><Star size={17} fill={business.reviewCount ? "currentColor" : "none"} /><span><strong>{business.reviewCount ? business.rating : "بدون امتیاز"}</strong><small>{business.reviewCount ? business.reviewCount + " نظر" : "اولین نظر را ثبت کنید"}</small></span></a>
               </div>
 
               <div className="profile-actions">
@@ -282,6 +276,17 @@ export default async function BusinessPage({ params, searchParams }: { params: P
                 {business.source !== "demo" && <a className="pill-button profile-secondary" href="#reviews"><Star size={17} /> ثبت نظر و امتیاز</a>}
               </div>
               <a className="profile-album-link" href="#gallery">آلبوم عکس‌ها و فیلم‌ها — مشاهده نمونه‌کارها ↓</a>
+              <div className="profile-meta-grid">
+                <div><MapPin size={17} /><span><strong>موقعیت</strong><small>{seo.location || "موقعیت درج نشده"}</small></span></div>
+                <a href="#reviews"><Star size={17} fill={business.reviewCount ? "currentColor" : "none"} /><span><strong>{business.reviewCount ? business.rating : "بدون امتیاز"}</strong><small>{business.reviewCount ? business.reviewCount + " نظر" : "اولین نظر را ثبت کنید"}</small></span></a>
+              </div>
+
+              <details className="profile-bio"><summary>معرفی و شرایط همکاری</summary><p>{business.description}</p></details>
+              {business.media.some((item: any) => item.kind === "image" || item.kind === "cover") && <div className="profile-gallery-preview" aria-label="پیش‌نمایش نمونه‌کارها">
+                {business.media.filter((item: any) => item.kind === "image" || item.kind === "cover").slice(0, 3).map((item: any) => (
+                  <a key={item.id} href="#gallery" aria-label="مشاهدهٔ آلبوم نمونه‌کارها"><img src={item.thumbnailUrl || item.url} alt={item.altText || business.name + " نمونه‌کار"} loading="lazy" decoding="async" /></a>
+                ))}
+              </div>}
               <div className="profile-integrated-contact" id="contact">
               {business.address && <p><MapPin size={14} /> {business.address}</p>}
               {business.phone && <a data-analytics-event="phone" href={"tel:" + business.phone}><Phone size={14} /> {business.phone}</a>}
@@ -351,9 +356,7 @@ export default async function BusinessPage({ params, searchParams }: { params: P
                 ))}
               </div>
             ) : (
-              <div className="portfolio-placeholder-grid">
-                <div /><div /><div />
-              </div>
+              <div className="profile-gallery-empty glass-panel">هنوز تصویر یا ویدیویی از نمونه‌کارها ثبت نشده است.</div>
             )}
           </section>
 

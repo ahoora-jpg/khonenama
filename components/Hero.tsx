@@ -11,7 +11,7 @@ export default function Hero() {
  <label><Search size={19} /><span><small>چه چیزی نیاز داری؟</small><input name="q" list="khonenama-service-search" aria-label="خدمت یا محصول" placeholder="پرده، پارکت یا طراح داخلی…" /></span></label>
  <label><MapPin size={19} /><span><small>در کدام شهر یا محله؟</small><input name="location" aria-label="شهر یا محله" placeholder="شهر یا محله خودت" /></span></label>
  <button type="submit">پیدا کردن کسب‌وکار <ArrowUpLeft size={18} /></button></form><ServiceSearchSuggestions />
- <div className="market-hero-shortcuts"><a href="#shops"><Store size={16} /> دیدن غرفه‌ها و متخصصان</a><a href="/search">جستجو بر اساس شهر و خدمت <ArrowUpLeft size={15} /></a></div></div>
+ <div className="market-hero-shortcuts"><a href="#shops"><Store size={16} /> دیدن غرفه‌ها و متخصصان</a><a href="/search">جستجو بر اساس شهر و خدمت <ArrowUpLeft size={15} /></a><a className="mobile-booth-shortcut" href="/register-business"><Store size={16} aria-hidden="true" /> ساخت رایگان غرفه</a></div></div>
   <div className="market-hero-carousel"><HeroCoverflow /><p className="hero-image-note">تصاویر الهام‌بخش؛ نمونه‌کار غرفه‌ها را در بخش بعد ببینید.</p></div>
  </div></section>;
 }
