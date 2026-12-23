@@ -40,7 +40,7 @@ export async function bridgeRequest(config,action,fields={},options={}) {
   const safeRetry=["heartbeat","authorize","inboxSenders","inboxHealthy","report","inbound"].includes(action);
   const attempts=safeRetry?3:1,send=options.fetch||fetch,sleep=options.sleep||delay;
   const body=JSON.stringify({action,simNumber:config.simNumber,...fields});
-  const headers={"Authorization":"Bearer "+config.bridgeToken,"Content-Type":"application/json"};
+  const headers={"Authorization":"Bearer "+config.bridgeToken,"Content-Type":"application/json","Connection":"close"};
   if(config.durableEvents===true&&["report","inbound"].includes(action))headers["x-sms-event-protocol"]="1";
   for(let attempt=0;attempt<attempts;attempt++){
     try{
@@ -201,6 +201,10 @@ export async function main() {
       phase="phone-health";
       const health=await gatewayRequest(config,"/health","GET");
       if(!health.ok) throw Error("Phone gateway is offline");
+      if(config.enableInbox===true&&Date.now()-lastInboxPoll>60_000){
+        phase="inbox-sync";
+        await syncInboxCycle(config,seen);lastInboxPoll=Date.now();
+      }
       phase="queue-claim";
       const {job}=await bridgeRequest(config,"claim");
       phase="message-processing";
@@ -211,10 +215,6 @@ export async function main() {
         const pending=reconciliation.job;
         const report=await reconcileJob(config,pending);
         if(!report.uncertain) await bridgeRequest(config,"report",{messageId:pending.id,leaseToken:pending.leaseToken,gatewayMessageId:pending.gatewayId,...report});
-      }
-      if(config.enableInbox===true&&Date.now()-lastInboxPoll>60_000){
-        phase="inbox-sync";
-        await syncInboxCycle(config,seen);lastInboxPoll=Date.now();
       }
       failureStreak=0;
     } catch(e) {
