@@ -1,6 +1,7 @@
 import { readFile, writeFile, rename } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 
 const configPath = resolve(process.env.SMS_BRIDGE_CONFIG || "./sms-bridge.config.json");
 const journalPath = resolve(process.env.SMS_BRIDGE_JOURNAL || "./sms-bridge.journal.json");
@@ -39,7 +40,7 @@ export async function bridgeRequest(config,action,fields={},options={}) {
   const safeRetry=["heartbeat","authorize","inboxSenders","inboxHealthy","report","inbound"].includes(action);
   const attempts=safeRetry?3:1,send=options.fetch||fetch,sleep=options.sleep||delay;
   const body=JSON.stringify({action,simNumber:config.simNumber,...fields});
-  const headers={"Authorization":"Bearer "+config.bridgeToken,"Content-Type":"application/json"};
+  const headers={"Authorization":"Bearer "+config.bridgeToken,"Content-Type":"application/json","Connection":"close"};
   if(config.durableEvents===true&&["report","inbound"].includes(action))headers["x-sms-event-protocol"]="1";
   for(let attempt=0;attempt<attempts;attempt++){
     try{
@@ -62,7 +63,7 @@ export async function bridgeRequest(config,action,fields={},options={}) {
 export async function gatewayRequest(config,path,method,body) {
   const response=await fetch(new URL(path,config.phoneUrl),{method,headers:{"Authorization":"Basic "+Buffer.from(config.phoneUser+":"+config.phonePassword).toString("base64"),"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});
   const data=await response.json().catch(()=>({}));
-  return {status:response.status,ok:response.ok,data};
+  return {status:response.status,ok:response.ok,data,totalCount:response.headers.get("x-total-count")};
 }
 
 export async function reconcileJob(config,job) {
@@ -73,20 +74,78 @@ export async function reconcileJob(config,job) {
   return {gatewayState:result.data.state};
 }
 
-export async function syncInbox(config,seen,allowed) {
-  const result=await gatewayRequest(config,"/inbox?type=SMS&limit=500","GET");
-  if(!result.ok || !Array.isArray(result.data)) throw Error("Phone inbox unavailable");
-  if(result.data.length===500) throw Error("Phone inbox page is full; reconciliation required before promotions");
-  for(const item of result.data) {
-    const id=String(item.id||"");
-    if(!id || seen[id] || !allowed.has(String(item.sender||""))) continue;
-    const body=String(item.contentPreview||item.content||"");
-    if(!body || !item.sender || !item.createdAt) continue;
-    await bridgeRequest(config,"inbound",{id,sender:item.sender,body,receivedAt:item.createdAt});
-    seen[id]=Date.now();
+// Keep the sender filter local: no unrelated phone message bodies go to the
+// site or logs. Require the complete server allowlist and outbound timestamps.
+export function eligibleInboxSenders(response) {
+  if (response?.inboxVersion!==2 || !Array.isArray(response.phones) || !response.eligibleSince ||
+      typeof response.eligibleSince !== "object") throw Error("Incomplete inbox sender lookup");
+  const allowed=new Map();
+  for(const phone of response.phones) {
+    const since=parseExpiry(response.eligibleSince[phone]);
+    if(typeof phone!=="string" || !/^\+[1-9]\d{7,14}$/.test(phone) || !Number.isFinite(since))
+      throw Error("Invalid inbox sender lookup");
+    allowed.set(phone,since);
   }
-  for(const [id,time] of Object.entries(seen)) if(time<Date.now()-7*86400_000) delete seen[id];
-  return seen;
+  return allowed;
+}
+
+export async function syncInbox(config,seen,allowed,options={}) {
+  const requestPhone=options.gatewayRequest||gatewayRequest;
+  const requestBridge=options.bridgeRequest||bridgeRequest;
+  const now=options.now??Date.now();
+  if(!(allowed instanceof Map)) throw Error("Incomplete inbox sender lookup");
+  if(allowed.size===0)return seen;
+  let earliest=now;
+  for(const since of allowed.values())earliest=Math.min(earliest,since);
+  const from=Math.max(now-90*86400_000,earliest);
+  const pageSize=500,maxPages=200;
+  let offset=0,expectedTotal=null;
+  const pageSignatures=new Set();
+  for(let page=0;page<maxPages;page++) {
+    // The fixed date window prevents newly arriving SMS from shifting offsets.
+    const query=new URLSearchParams({type:"SMS",limit:String(pageSize),offset:String(offset),
+      from:new Date(from).toISOString(),to:new Date(now).toISOString()});
+    const result=await requestPhone(config,"/inbox?"+query,"GET");
+    if(!result.ok || !Array.isArray(result.data) || result.data.length>pageSize)
+      throw Error("Phone inbox unavailable");
+    if(result.totalCount!==null && result.totalCount!==undefined) {
+      if(!/^\d+$/.test(String(result.totalCount)))throw Error("Invalid phone inbox count");
+      const total=Number(result.totalCount);
+      if(!Number.isSafeInteger(total) || (expectedTotal!==null && expectedTotal!==total))
+        throw Error("Phone inbox changed during reconciliation");
+      expectedTotal=total;
+      if(offset+result.data.length>total || (result.data.length<pageSize && offset+result.data.length!==total))
+        throw Error("Incomplete phone inbox page");
+    }
+    const signature=createHash("sha256").update(JSON.stringify(result.data.map(item=>[item.id,item.sender,item.createdAt]))).digest("hex");
+    if(result.data.length && pageSignatures.has(signature))throw Error("Phone inbox pagination not supported");
+    pageSignatures.add(signature);
+    for(const item of result.data) {
+      const id=String(item.id||""),sender=String(item.sender||""),receivedAt=item.createdAt;
+      if(!id || !allowed.has(sender))continue;
+      const received=parseExpiry(receivedAt);
+      if(!Number.isFinite(received)||received<allowed.get(sender)||received<from||received>now)continue;
+      const body=String(item.contentPreview||item.content||"");
+      if(!body)continue;
+      const key=createHash("sha256").update(JSON.stringify([id,sender,receivedAt,body])).digest("hex");
+      if(Object.hasOwn(seen,key))continue;
+      await requestBridge(config,"inbound",{id,sender,body,receivedAt});
+      seen[key]=now;
+    }
+    offset+=result.data.length;
+    if((expectedTotal!==null && offset===expectedTotal) || result.data.length<pageSize) {
+      for(const [id,time] of Object.entries(seen))if(time<now-7*86400_000)delete seen[id];
+      return seen;
+    }
+  }
+  throw Error("Phone inbox pagination exceeded safe bound");
+}
+
+export async function syncInboxCycle(config,seen,options={}) {
+  const requestBridge=options.bridgeRequest||bridgeRequest;
+  const eligible=eligibleInboxSenders(await requestBridge(config,"inboxSenders",{inboxVersion:2}));
+  await syncInbox(config,seen,eligible,options);
+  await requestBridge(config,"inboxHealthy");
 }
 
 export async function processJob(config,job,journal) {
@@ -120,7 +179,7 @@ export async function main() {
   const config=validateConfig(JSON.parse(await readFile(configPath,"utf8")));
   if (process.env.SMS_ENABLE_SEND!=="YES") throw Error("Bridge is disarmed. SMS_ENABLE_SEND=YES is required after authorization.");
   const journal=await loadJournal();
-  const seen={};
+  const seen=Object.create(null);
   let lastInboxPoll=0,failureStreak=0;
   while(true) {
     let phase="site-heartbeat",cycleDelay=15000;
@@ -142,6 +201,10 @@ export async function main() {
       phase="phone-health";
       const health=await gatewayRequest(config,"/health","GET");
       if(!health.ok) throw Error("Phone gateway is offline");
+      if(config.enableInbox===true&&Date.now()-lastInboxPoll>60_000){
+        phase="inbox-sync";
+        await syncInboxCycle(config,seen);lastInboxPoll=Date.now();
+      }
       phase="queue-claim";
       const {job}=await bridgeRequest(config,"claim");
       phase="message-processing";
@@ -152,12 +215,6 @@ export async function main() {
         const pending=reconciliation.job;
         const report=await reconcileJob(config,pending);
         if(!report.uncertain) await bridgeRequest(config,"report",{messageId:pending.id,leaseToken:pending.leaseToken,gatewayMessageId:pending.gatewayId,...report});
-      }
-      if(config.enableInbox===true&&Date.now()-lastInboxPoll>60_000){
-        phase="inbox-sync";
-        const {phones}=await bridgeRequest(config,"inboxSenders");
-        await syncInbox(config,seen,new Set(phones));
-        await bridgeRequest(config,"inboxHealthy");lastInboxPoll=Date.now();
       }
       failureStreak=0;
     } catch(e) {
