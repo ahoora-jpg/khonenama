@@ -39,3 +39,40 @@ test('control API enforces admin, origin, bounded retry and explicit confirmatio
 test('global pause accepts final delivery reports without producing a new attempt',async()=>{const f=fixture();try{f.message('m','queued');const job=(await(await f.bridge.handleBridge(f.agent({action:'claim'}))).json()).job;await f.control.setDispatchPaused(f.db,true);assert.equal((await f.bridge.handleBridge(f.agent({action:'report',messageId:'m',leaseToken:job.leaseToken,gatewayMessageId:'m',gatewayState:'Delivered'}))).status,200);assert.equal(f.sql.prepare('SELECT status,attempts FROM sms_messages').get().status,'delivered');assert.equal(f.sql.prepare('SELECT attempts FROM sms_messages').get().attempts,1);}finally{f.close();}});
 test('start preview rechecks eligibility, counts real parts and makes no links or queue writes',async()=>{const f=fixture();try{f.sql.exec("INSERT INTO sms_campaign_options(campaign_id,tracking_enabled,tariff,exclude_booth_owners) VALUES('ca',1,10,0);UPDATE sms_campaigns SET body='سلام {{name}} {{registration_link}}'");const preview=f.load('lib/server/sms/campaign-preview.ts');const before=f.sql.prepare('SELECT COUNT(*) n FROM sms_messages').get().n;const result=await preview.campaignStartPreview(f.db,'ca');assert.equal(result.eligible,1);assert.ok(result.parts>0);assert.equal(result.cost,result.parts*10);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM sms_messages').get().n,before);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM sms_recipient_links').get().n,0);f.sql.exec("INSERT INTO sms_opt_outs(tenant_id,contact_id,source) VALUES('khonenama','c','mock')");assert.equal((await preview.campaignStartPreview(f.db,'ca')).eligible,0);}finally{f.close();}});
 test('cancelled campaign stays suppressed and foreign tenant retry is not exposed',async()=>{const f=fixture();try{f.message();f.sql.exec("UPDATE sms_campaigns SET status='cancelled'");assert.equal((await f.retry.previewRetry(f.db,['m'],new Date(Date.now()+60000).toISOString())).eligible,0);f.sql.exec("UPDATE sms_campaigns SET status='running'; INSERT INTO sms_tenants(id,name) VALUES('foreign','Other');UPDATE sms_messages SET tenant_id='foreign'");assert.equal((await f.retry.previewRetry(f.db,['m'],new Date(Date.now()+60000).toISOString())).eligible,0);}finally{f.close();}});
+
+test('inbox sender lookup returns all 1,568 eligible distinct contacts, never other tenants, removed, stale or unsent contacts',async()=>{
+ const f=fixture();try{
+  const c=f.sql.prepare("INSERT INTO sms_contacts(id,tenant_id,phone_e164,source) VALUES(?,?,?,?)");
+  const m=f.sql.prepare("INSERT INTO sms_messages(id,tenant_id,contact_id,category,body,status,idempotency_key,created_at,expires_at) VALUES(?,?,?,'transactional','mock',?,?,datetime('now',?),datetime('now','+1 day'))");
+  f.sql.exec('BEGIN');for(let i=0;i<1568;i++){const id='eligible-'+i;const phone='+1202555'+String(i).padStart(4,'0');c.run(id,'khonenama',phone,'mock');m.run(id,'khonenama',id,'sent',id,'-1 day');}
+  m.run('duplicate','khonenama','eligible-0','delivered','duplicate','-2 days');
+  c.run('old','khonenama','+12025559999','mock');m.run('old','khonenama','old','sent','old','-91 days');
+  c.run('unsent','khonenama','+12025559998','mock');m.run('unsent','khonenama','unsent','queued','unsent','-1 day');
+  c.run('removed','khonenama','+12025559997','removed');m.run('removed','khonenama','removed','sent','removed','-1 day');
+  f.sql.exec("INSERT INTO sms_tenants(id,name) VALUES('foreign','Other')");c.run('foreign','foreign','+12025559996','mock');m.run('foreign','foreign','foreign','sent','foreign','-1 day');f.sql.exec('COMMIT');
+  const legacy=await f.bridge.handleBridge(f.agent({action:'inboxSenders'}));assert.equal(legacy.status,409);assert.equal((await legacy.json()).error,'INBOX_UPGRADE_REQUIRED');
+  const result=await f.bridge.handleBridge(f.agent({action:'inboxSenders',inboxVersion:2}));assert.equal(result.status,200);const data=await result.json();assert.equal(data.inboxVersion,2);
+  assert.equal(data.phones.length,1568);assert.equal(new Set(data.phones).size,1568);assert.equal(data.phones.at(-1),'+12025551567');
+  assert.equal(Object.keys(data.eligibleSince).length,1568);
+  assert.equal(data.eligibleSince['+12025550000'],f.sql.prepare("SELECT created_at n FROM sms_messages WHERE id='duplicate'").get().n);
+  for(const n of ['+12025559999','+12025559998','+12025559997','+12025559996'])assert.ok(!data.phones.includes(n));
+  const unauthorized=f.agent({action:'inboxSenders'});unauthorized.headers.set('authorization','Bearer wrong');assert.equal((await f.bridge.handleBridge(unauthorized)).status,401);
+  // Exercise the real bridge handler and database, with a paginated
+  // simulated Android inbox. The authorized reply is beyond row 500.
+  const {syncInboxCycle}=await import('./sms-bridge/agent.mjs');
+  const now=Date.now(),receivedAt=new Date(now-60000).toISOString();
+  const last='+12025551567';
+  f.sql.exec("INSERT INTO sms_messages(id,tenant_id,contact_id,category,body,status,idempotency_key,expires_at) VALUES('pending-last','khonenama','eligible-1567','promotional','mock','queued','pending-last',datetime('now','+1 day'))");
+  const rows=Array.from({length:501},(_,i)=>({id:'private-'+i,sender:'+12025559995',createdAt:receivedAt,get contentPreview(){throw Error('private text accessed');}}));
+  rows[500]={id:'reply-last',sender:last,createdAt:receivedAt,contentPreview:'STOP'};
+  const offsets=[],seen=Object.create(null),options={now,
+    gatewayRequest:async(_config,path)=>{const offset=Number(new URL(path,'http://127.0.0.1').searchParams.get('offset'));offsets.push(offset);return {ok:true,totalCount:'501',data:rows.slice(offset,offset+500)};},
+    bridgeRequest:async(_config,action,fields)=>{const reply=await f.bridge.handleBridge(f.agent({action,...fields}));assert.equal(reply.status,200);return reply.json();}
+  };
+  await syncInboxCycle({},seen,options);
+  assert.deepEqual(offsets,[0,500]);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM sms_inbound_messages').get().n,1);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM sms_opt_outs WHERE contact_id='eligible-1567'").get().n,1);
+  assert.equal(f.sql.prepare("SELECT status FROM sms_messages WHERE id='pending-last'").get().status,'cancelled');
+  await syncInboxCycle({},seen,options);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM sms_inbound_messages').get().n,1);
+ }finally{f.close();}
+});

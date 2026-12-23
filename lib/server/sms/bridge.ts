@@ -32,10 +32,26 @@ export async function handleBridge(request: Request): Promise<Response> {
     return noStore({ok:true});
   }
   if(input.action==="inboxSenders"){
-    const rows=await db.prepare(`SELECT DISTINCT c.phone_e164 FROM sms_contacts c JOIN sms_messages m ON m.contact_id=c.id
-      WHERE c.tenant_id=? AND m.tenant_id=? AND m.status IN ('submitted','processed','sent','delivered','unknown')
-        AND m.created_at>datetime('now','-90 days') LIMIT 500`).bind(TENANT,TENANT).all();
-    return noStore({ok:true,phones:(rows.results||[]).map((r:any)=>r.phone_e164)});
+    // Return the complete eligible set, not an arbitrary first 500. The
+    // earliest eligible outbound timestamp also keeps the upgraded bridge
+    // from forwarding older, unrelated messages from a known sender.
+    const rows=await db.prepare(`SELECT c.phone_e164, MIN(m.created_at) AS eligible_since
+      FROM sms_contacts c JOIN sms_messages m ON m.contact_id=c.id
+      WHERE c.tenant_id=? AND m.tenant_id=? AND c.source<>'removed'
+        AND m.status IN ('submitted','processed','sent','delivered','unknown')
+        AND m.created_at>datetime('now','-90 days')
+      GROUP BY c.phone_e164 ORDER BY c.phone_e164`).bind(TENANT,TENANT).all();
+    if(!Array.isArray(rows.results))return noStore({ok:false,error:"INBOX_LOOKUP_INCOMPLETE"},503);
+    const eligible=rows.results;
+    // Legacy agents cannot safely page the phone inbox or enforce the
+    // outbound time boundary. Never give them expanded access, and fail
+    // closed rather than let them report partial coverage as healthy.
+    if(input.inboxVersion!==2){
+      if(eligible.length>500)return noStore({ok:false,error:"INBOX_UPGRADE_REQUIRED"},409);
+      return noStore({ok:true,phones:eligible.map((r:any)=>r.phone_e164)});
+    }
+    return noStore({ok:true,inboxVersion:2,phones:eligible.map((r:any)=>r.phone_e164),
+      eligibleSince:Object.fromEntries(eligible.map((r:any)=>[r.phone_e164,r.eligible_since]))});
   }
   if(input.action==="inboxHealthy"){
     await db.prepare("UPDATE sms_gateway_agents SET last_inbox_at=CURRENT_TIMESTAMP WHERE id='khonenama-windows' AND tenant_id=?").bind(TENANT).run();

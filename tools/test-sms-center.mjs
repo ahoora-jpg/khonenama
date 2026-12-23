@@ -212,3 +212,56 @@ test('large future queues use the due-time index and preserve timezone-aware cla
  assert.deepEqual(seen.sort(),['due-null','due-tehran','due-utc'].sort());assert.equal(db.prepare(CLAIM_SQL).get('last','khonenama','khonenama-android','-15 seconds'),undefined);
  assert.equal(db.prepare("SELECT count(*) n FROM sms_messages WHERE id LIKE 'future-%' AND attempts=0 AND status='queued'").get().n,11000);db.close();
 });
+
+const inboxNow=Date.parse('2026-12-23T12:00:00Z');
+const inboxPhone='+12025550123';
+const otherPhone='+12025550124';
+const inboxBefore=new Date(inboxNow-3600000).toISOString();
+const inboxDate=new Date(inboxNow-60000).toISOString();
+const inboxLookup={ok:true,inboxVersion:2,phones:[inboxPhone],eligibleSince:{[inboxPhone]:inboxBefore}};
+function mockInboxRow(i,sender=otherPhone,createdAt=inboxDate){
+ return {id:'mock-'+i,sender,createdAt,contentPreview:'mock-'+i};
+}
+function mockInbox(rows,{count=true,ignoreOffset=false,failOffset=null}={}){
+ const calls=[],offsets=[];
+ const gatewayRequest=async(_config,path,method)=>{
+  assert.equal(method,'GET');const url=new URL(path,'http://127.0.0.1');assert.equal(url.pathname,'/inbox');assert.equal(url.searchParams.get('type'),'SMS');
+  assert.equal(url.searchParams.get('from'),inboxBefore);assert.equal(url.searchParams.get('to'),new Date(inboxNow).toISOString());const offset=Number(url.searchParams.get('offset'));offsets.push(offset);
+  if(offset===failOffset)return {ok:false,data:[]};
+  const start=ignoreOffset?0:offset;return {ok:true,data:rows.slice(start,start+500),totalCount:count?String(rows.length):null};
+ };
+ const bridgeRequest=async(_config,action,fields)=>{calls.push({action,fields});return action==='inboxSenders'?inboxLookup:{ok:true};};
+ return {calls,offsets,options:{now:inboxNow,gatewayRequest,bridgeRequest}};
+}
+
+for(const count of [499,500,501,1568])test('inbox pagination covers '+count+' rows and reports only eligible replies',async()=>{
+ const {syncInboxCycle}=await import('./sms-bridge/agent.mjs');
+ const rows=Array.from({length:count},(_,i)=>mockInboxRow(i));
+ rows[count-1]=mockInboxRow(count-1,inboxPhone);rows[1]=mockInboxRow(1,inboxPhone,new Date(inboxNow-7200000).toISOString());
+ // A forbidden sender body must never even be examined by the bridge.
+ Object.defineProperty(rows[0],'contentPreview',{get(){throw Error('private text accessed');}});
+ const mock=mockInbox(rows),seen=Object.create(null);await syncInboxCycle({},seen,mock.options);
+ assert.deepEqual(mock.offsets,Array.from({length:Math.ceil(count/500)},(_,i)=>i*500));
+ assert.deepEqual(mock.calls.map(c=>c.action),['inboxSenders','inbound','inboxHealthy']);assert.deepEqual(mock.calls[0].fields,{inboxVersion:2});
+ assert.equal(mock.calls[1].fields.id,'mock-'+(count-1));assert.equal(mock.calls[1].fields.sender,inboxPhone);
+ await syncInboxCycle({},seen,mock.options);assert.equal(mock.calls.filter(c=>c.action==='inbound').length,1);
+});
+
+test('full inbox page without count follows offset until empty; duplicate IDs with distinct contents are not dropped',async()=>{
+ const {syncInboxCycle}=await import('./sms-bridge/agent.mjs');
+ const rows=Array.from({length:500},(_,i)=>mockInboxRow(i));
+ rows[10]=mockInboxRow(10,inboxPhone);rows[11]={...rows[10],contentPreview:'different'};
+ const mock=mockInbox(rows,{count:false});await syncInboxCycle({},Object.create(null),mock.options);
+ assert.deepEqual(mock.offsets,[0,500]);assert.equal(mock.calls.filter(c=>c.action==='inbound').length,2);
+ assert.equal(mock.calls.at(-1).action,'inboxHealthy');
+});
+
+test('inbox never reports healthy for broken pagination, failed page or incomplete sender lookup',async()=>{
+ const {syncInboxCycle}=await import('./sms-bridge/agent.mjs');
+ const rows=Array.from({length:501},(_,i)=>mockInboxRow(i));
+ for(const settings of [{count:false,ignoreOffset:true},{failOffset:500}]){
+  const mock=mockInbox(rows,settings);await assert.rejects(()=>syncInboxCycle({},Object.create(null),mock.options));assert.ok(!mock.calls.some(c=>c.action==='inboxHealthy'));
+ }
+ const mock=mockInbox(rows);mock.options.bridgeRequest=async()=>({ok:true,phones:[inboxPhone]});
+ await assert.rejects(()=>syncInboxCycle({},Object.create(null),mock.options),/Incomplete inbox sender lookup/);assert.equal(mock.offsets.length,0);
+});
