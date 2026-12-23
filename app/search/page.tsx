@@ -10,7 +10,7 @@ import Footer from "@/components/Footer";
 import { listPublishedBusinesses } from "@/lib/server/public-businesses";
 import { BUSINESS_CATEGORIES } from "@/lib/business-taxonomy";
 import { PAID_PLANS_PUBLICLY_VISIBLE } from "@/lib/public-plan-availability";
-import { BadgeCheck, BriefcaseBusiness, Crown, MapPin, Search, SlidersHorizontal, Star } from "lucide-react";
+import { BadgeCheck, BriefcaseBusiness, Crown, Image, MapPin, Search, SlidersHorizontal, Star } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "جستجوی دکوراسیون",
@@ -146,8 +146,8 @@ export default async function SearchPage({
           </div>
 
           <form className="results-search">
-            <label><Search size={18} /><input name="q" list="khonenama-service-search" defaultValue={query} placeholder="مثلاً پرده مینیمال" /></label>
-            <label><MapPin size={18} /><input name="location" defaultValue={location} /></label>
+            <label><Search size={18} aria-hidden="true" /><span><span className="search-field-label">خدمت یا تخصص</span><input name="q" list="khonenama-service-search" aria-label="خدمت یا تخصص" defaultValue={query} placeholder="مثلاً پرده مینیمال" /></span></label>
+            <label><MapPin size={18} aria-hidden="true" /><span><span className="search-field-label">شهر یا محله</span><input name="location" aria-label="شهر یا محله" defaultValue={location} placeholder="مثلاً اصفهان" /></span></label>
             <button>جستجو</button>
           </form>
           <ServiceSearchSuggestions />
@@ -157,7 +157,7 @@ export default async function SearchPage({
             <form className="filters-panel glass-panel" method="get">
               <input type="hidden" name="q" value={query} />
               <input type="hidden" name="location" value={location} />
-              <div className="filters-title"><SlidersHorizontal size={17} /> فیلترها</div>
+              <div className="filters-title"><SlidersHorizontal size={17} aria-hidden="true" /> فیلترها</div><div className="filters-choices">
               <label>
                 <input type="checkbox" name="verified" value="1" defaultChecked={onlyVerified} />
                 فقط تأییدشده‌ها
@@ -170,7 +170,7 @@ export default async function SearchPage({
                 <input type="checkbox" name="premium" value="1" defaultChecked={onlyPremium} />
                 جایگاه‌های ویژه
               </label>}
-              <button className="pill-button dark filters-submit" type="submit">اعمال فیلتر</button>
+              </div><button className="pill-button dark filters-submit" type="submit">اعمال فیلتر</button>
               {(onlyVerified || onlyMedia || onlyPremium) && (
                 <a className="filters-reset" href={"/search?q=" + encodeURIComponent(query) + "&location=" + encodeURIComponent(location)}>
                   پاک‌کردن فیلترها
@@ -182,7 +182,7 @@ export default async function SearchPage({
               {results.length > 0 ? results.map((business) => (
                 <a className={"result-card plan-card-" + business.planCode} href={"/business/" + business.slug + "?" + new URLSearchParams({q: params.q || "", service: exactService || "", location: params.location || ""}).toString()} key={business.slug}>
                   <div className="result-thumb">
-                    {business.coverUrl && <img src={business.coverUrl} alt={business.name} loading="lazy" />}
+                    {business.coverUrl ? <img src={business.coverUrl} alt={business.name} loading="lazy" decoding="async" /> : <div className="result-photo-empty"><Image size={24} aria-hidden="true" /><span>تصویر ثبت نشده</span></div>}
                   </div>
                   <div className="result-body">
                     <div className="result-title-row">
@@ -198,10 +198,10 @@ export default async function SearchPage({
                     <p>{business.description}</p>
                     <div className="result-tags">{business.services.slice(0, 4).map((service) => <span key={service}>{service}</span>)}</div>
                     <div className="result-meta">
-                      <span><MapPin size={14} /> {business.city}، {business.area}</span>
+                      <span><MapPin size={14} /> {[business.city, business.area].filter(Boolean).join("، ")}</span>
                       <span className="rating">
-                        <Star size={14} fill="currentColor" />
-                        {business.reviewCount > 0 ? business.rating + " (" + business.reviewCount + ")" : "جدید"}
+                        <Star size={14} fill={business.reviewCount > 0 ? "currentColor" : "none"} />
+                        {business.reviewCount > 0 ? business.rating + " (" + business.reviewCount + ")" : "بدون نظر"}
                       </span>
                     </div>
                   </div>

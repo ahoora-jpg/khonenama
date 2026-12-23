@@ -32,19 +32,18 @@ export default function RegisterBusinessPage() {
             <a className="text-link-arrow" href="/for-business">درباره خونه نما برای کسب‌وکارها</a>
           </div>
 
-          <div className="onboarding-trust-strip">
-            <span><Store size={17} /> پروفایل اختصاصی</span>
-            <span><MapPin size={17} /> جستجوی محلی</span>
-            <span><ShieldCheck size={17} /> تأیید اطلاعات</span>
-            <span><BadgeCheck size={17} /> مسیر دریافت نشان تأییدشده</span>
-          </div>
-
           <details className="glass-panel" style={{ padding: "1rem", marginBottom: "1rem" }}>
             <summary>پیش از شروع ثبت‌نام چه اطلاعاتی آماده کنم؟</summary>
             <p>برای ساخت اولیه فقط شماره همراه، رمز، نام کسب‌وکار، شهر، دسته و یک خدمت اصلی لازم است. معرفی، آدرس، شبکه اجتماعی و نمونه‌کار را بعداً و در زمان دلخواه کامل کنید. مشخصات و عکس خصوصی مشتری را در غرفه عمومی وارد نکنید.</p>
             <a href="/for-business/online-discovery-guide#profile-checklist">چک‌لیست کامل آماده‌سازی غرفه در شش حوزه</a>
           </details>
           <BusinessOnboardingWizard />
+          <div className="onboarding-trust-strip onboarding-trust-after-form">
+            <span><Store size={17} /> پروفایل اختصاصی</span>
+            <span><MapPin size={17} /> جستجوی محلی</span>
+            <span><ShieldCheck size={17} /> تأیید اطلاعات</span>
+            <span><BadgeCheck size={17} /> مسیر دریافت نشان تأییدشده</span>
+          </div>
         </div>
       </section>
 
