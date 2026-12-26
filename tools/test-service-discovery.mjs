@@ -24,3 +24,34 @@ test('Service sitemap requires exact selection and published complete unpaused b
 test('Public listing uses an exact selected service rather than profile text matching',()=>{const src=fs.readFileSync('lib/server/public-businesses.ts','utf8');assert.ok(src.includes('ss.name = ?'));assert.ok(src.includes('binds.push(options.serviceName)'));});
 
 test('All registration services have searchable destinations including minimalist curtains',()=>{for(const category of taxonomy.BUSINESS_CATEGORIES)for(const name of category.services)assert.ok(catalog.serviceCatalog.some(item=>item.category===category.slug&&item.name===name));assert.equal(catalog.serviceCatalog.find(item=>item.name==='پرده مینیمال').guide,'minimalist-curtain-guide');});
+
+
+test('Canonical directory links ignore unknown services and collapse duplicate aliases',()=>{
+ const links=catalog.selectedServiceLinks('wallpaper',['گیره پرده','میل‌پرده','میل‌پرده','unknown service'],12);
+ assert.deepEqual(JSON.parse(JSON.stringify(links.map(x=>x.name))),['گیره پرده','میل‌پرده']);
+ for(const link of links)assert.equal(link.href,catalog.servicePath(catalog.serviceCatalog.find(x=>x.name===link.name)));
+ for(const category of taxonomy.BUSINESS_CATEGORIES)for(const link of catalog.selectedServiceLinks(category.slug,category.services,12)){
+  const [,,categorySlug,slug]=link.href.split('/');
+  assert.equal(catalog.servicePath(catalog.findService(categorySlug,slug)),link.href);
+ }
+ assert.equal(catalog.selectedServiceLinks('curtain',['گیره پرده','میل‌پرده'],1).length,1);
+});
+test('Directory metadata describes the rendered verified dataset without offers or fake ratings',()=>{
+ const {buildServiceDirectorySeo}=load('lib/service-discovery-seo.ts',name=>name==='./service-catalog'?catalog:undefined);
+ const entry=catalog.serviceCatalog.find(item=>item.name==='میل‌پرده');
+ const businesses=[{slug:'real-a',name:'A'},{slug:'real-b',name:'B'},{slug:'real-c',name:'C'}];
+ for(const below of [[],businesses.slice(0,2)]){const seo=buildServiceDirectorySeo(entry,'پرده',below);assert.equal(seo.indexable,false);assert.equal(seo.directory,null);assert.equal(seo.breadcrumb.itemListElement[2].item,seo.pageUrl);}
+ const seo=buildServiceDirectorySeo(entry,'پرده',businesses);
+ assert.equal(seo.indexable,true);assert.equal(seo.directory['@type'],'CollectionPage');
+ assert.equal(seo.directory.mainEntity.numberOfItems,businesses.length);
+ assert.deepEqual(JSON.parse(JSON.stringify(seo.directory.mainEntity.itemListElement.map(x=>x.url))),businesses.map(b=>'https://khonenama.ir/business/'+b.slug));
+ assert.doesNotMatch(JSON.stringify(seo.directory),/Offer|AggregateRating|LocalBusiness/);
+ assert.equal(seo.path,catalog.servicePath(entry));
+});
+test('Booth local links target only pre-existing indexable route and matching actual city',()=>{
+ const m=load('lib/national-discovery.ts');
+ assert.equal(m.nationalDiscoveryForBusiness(' اصفهان ','carpet').href,'/discover/isfahan/carpet');
+ assert.equal(m.nationalDiscoveryForBusiness('قم','carpet'),null);
+ assert.equal(m.nationalDiscoveryForBusiness('تهران','wallpaper'),null);
+ assert.equal(m.nationalDiscoveryForBusiness('اصفهان',null),null);
+});
