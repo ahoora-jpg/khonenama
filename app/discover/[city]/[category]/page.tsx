@@ -4,10 +4,10 @@ import { notFound } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { BUSINESS_CATEGORIES } from "@/lib/business-taxonomy";
-import { guides } from "@/lib/guides";
+import { guides, getGuide } from "@/lib/guides";
 import { getCategoryVisual } from "@/lib/visuals";
 import { selectedServiceLinks } from "@/lib/service-catalog";
-import { isIndexableNationalDiscoveryRoute, nationalDiscoveryCitiesForCategory, nationalDiscoveryPath, resolveNationalDiscovery } from "@/lib/national-discovery";
+import { getNationalLocalEditorial, isIndexableNationalDiscoveryRoute, nationalDiscoveryCitiesForCategory, nationalDiscoveryPath, resolveNationalDiscovery } from "@/lib/national-discovery";
 import { safeJsonLd } from "@/lib/safe-json-ld";
 import { listPublishedBusinesses } from "@/lib/server/public-businesses";
 
@@ -42,9 +42,10 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   if (!page) return { robots: { index: false, follow: false } };
   const title = `${page.category.label} در ${page.city.name} | خونه‌نما`;
   const isIsfahanFlooring = page.city.slug === "isfahan" && page.category.slug === "flooring";
+  const localEditorial = getNationalLocalEditorial(page.city.slug, page.category.slug);
   const description = isIsfahanFlooring
     ? "برای خرید یا نصب کفپوش و پارکت در اصفهان، متراژ و پرت برش را برآورد کنید و هزینهٔ متریال، زیرسازی و نصب را جدا استعلام کنید."
-    : localIntros[`${page.city.slug}/${page.category.slug}`] ?? `کسب‌وکارهای منتشرشدهٔ ${page.category.label} در ${page.city.name}؛ بررسی خدمات، محدودهٔ فعالیت و نمونه‌کارهای واقعی در خونه‌نما.`;
+    : localEditorial?.intro ?? localIntros[`${page.city.slug}/${page.category.slug}`] ?? `کسب‌وکارهای منتشرشدهٔ ${page.category.label} در ${page.city.name}؛ بررسی خدمات، محدودهٔ فعالیت و نمونه‌کارهای واقعی در خونه‌نما.`;
   const pageUrl = baseUrl + nationalDiscoveryPath(page.city.slug, page.category.slug);
   const visual = getCategoryVisual(page.category.slug);
   return {
@@ -64,7 +65,8 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
   const businesses = await listPublishedBusinesses({ categorySlug: page.category.slug, exactCity: page.city.name, limit: 50 });
   const hasBusinesses = businesses.length > 0;
   const serviceLinks = selectedServiceLinks(page.category.slug, page.category.services, 12);
-  const relatedGuides = guides.filter((guide) => guide.relatedCategory === `/category/${page.category.slug}`).slice(0, 3);
+  const localEditorial = getNationalLocalEditorial(page.city.slug, page.category.slug);
+  const relatedGuides = localEditorial ? localEditorial.guideSlugs.map(getGuide).filter((guide): guide is NonNullable<ReturnType<typeof getGuide>> => Boolean(guide)) : guides.filter((guide) => guide.relatedCategory === `/category/${page.category.slug}`).slice(0, 3);
   const relatedCities = nationalDiscoveryCitiesForCategory(page.category.slug).filter((city) => city.slug !== page.city.slug).slice(0, 12);
   const decisionGuide = decisionGuides[page.category.slug];
   const isIsfahanFlooring = page.city.slug === "isfahan" && page.category.slug === "flooring";
@@ -110,7 +112,7 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
             <span className="section-kicker">{hasBusinesses ? "کسب‌وکارهای منتشرشده" : "راهنمای انتخاب و استعلام"}</span>
             <h1>{page.category.label} در {page.city.name}</h1>
             <p>{hasBusinesses
-              ? localIntros[`${page.city.slug}/${page.category.slug}`] ?? `غرفه‌های منتشرشدهٔ این دسته در ${page.city.name} را بر اساس خدمات، محله و نمونه‌کار بررسی کنید.`
+              ? localEditorial?.intro ?? localIntros[`${page.city.slug}/${page.category.slug}`] ?? `غرفه‌های منتشرشدهٔ این دسته در ${page.city.name} را بر اساس خدمات، محله و نمونه‌کار بررسی کنید.`
               : `برای انتخاب ${page.category.label} در ${page.city.name}، از راهنمای این صفحه برای آماده‌کردن مشخصات پروژه و سؤال‌های استعلام استفاده کنید.`}</p>
             <p>خونه‌نما فروشنده یا مجری نیست. برای سفارش، موجودی یا استعلام با خود کسب‌وکار هماهنگ کنید.</p>
             {isIsfahanFlooring && decisionGuide?.tool && (
@@ -157,6 +159,7 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
             <h2 id="decision-title">{decisionGuide.title} در {page.city.name}</h2>
             <ul className="national-discovery-service-list">{decisionGuide.items.map((item) => <li key={item}>{item}</li>)}</ul>
             {isIsfahanFlooring && <p><strong>نمونهٔ متن استعلام کفپوش در اصفهان:</strong> «متراژ تقریبی و محلهٔ پروژه را می‌فرستم. کف فعلی سرامیک است و بعضی بندها فرورفته‌اند. لطفاً هزینهٔ متریال، اصلاح زیرکار و نصب را جداگانه بگویید. مسیر ورود بسته‌ها و دسترسی آسانسور را هم پیش از هماهنگی بررسی کنیم.»</p>}
+            {localEditorial && <><h3>جزئیات استعلام در {page.city.name}</h3><ul className="national-discovery-service-list">{localEditorial.checklist.map(item => <li key={item}>{item}</li>)}</ul></>}
             {decisionGuide.tool && <p><Link href={decisionGuide.tool}>استفاده از ابزار برآورد اولیه</Link></p>}
           </section>}
 
