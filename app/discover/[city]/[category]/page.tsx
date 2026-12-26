@@ -5,6 +5,8 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { BUSINESS_CATEGORIES } from "@/lib/business-taxonomy";
 import { guides } from "@/lib/guides";
+import { getCategoryVisual } from "@/lib/visuals";
+import { selectedServiceLinks } from "@/lib/service-catalog";
 import { isIndexableNationalDiscoveryRoute, nationalDiscoveryCitiesForCategory, nationalDiscoveryPath, resolveNationalDiscovery } from "@/lib/national-discovery";
 import { safeJsonLd } from "@/lib/safe-json-ld";
 import { listPublishedBusinesses } from "@/lib/server/public-businesses";
@@ -43,10 +45,13 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const description = isIsfahanFlooring
     ? "برای خرید یا نصب کفپوش و پارکت در اصفهان، متراژ و پرت برش را برآورد کنید و هزینهٔ متریال، زیرسازی و نصب را جدا استعلام کنید."
     : localIntros[`${page.city.slug}/${page.category.slug}`] ?? `کسب‌وکارهای منتشرشدهٔ ${page.category.label} در ${page.city.name}؛ بررسی خدمات، محدودهٔ فعالیت و نمونه‌کارهای واقعی در خونه‌نما.`;
+  const pageUrl = baseUrl + nationalDiscoveryPath(page.city.slug, page.category.slug);
+  const visual = getCategoryVisual(page.category.slug);
   return {
-    title,
+    title: { absolute: title },
     description,
-    alternates: { canonical: baseUrl + nationalDiscoveryPath(page.city.slug, page.category.slug) },
+    alternates: { canonical: pageUrl },
+    openGraph: {title, description, url: pageUrl, type: "website", locale: "fa_IR", images: [{url: visual.src, width: visual.width, height: visual.height, alt: visual.alt}]},
     robots: { index: page.indexable, follow: true },
   };
 }
@@ -58,6 +63,7 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
 
   const businesses = await listPublishedBusinesses({ categorySlug: page.category.slug, exactCity: page.city.name, limit: 50 });
   const hasBusinesses = businesses.length > 0;
+  const serviceLinks = selectedServiceLinks(page.category.slug, page.category.services, 12);
   const relatedGuides = guides.filter((guide) => guide.relatedCategory === `/category/${page.category.slug}`).slice(0, 3);
   const relatedCities = nationalDiscoveryCitiesForCategory(page.category.slug).filter((city) => city.slug !== page.city.slug).slice(0, 12);
   const decisionGuide = decisionGuides[page.category.slug];
@@ -125,6 +131,7 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
                     <p>{business.description.slice(0, 240)}</p>
                     <p className="national-discovery-location">{[business.city, business.area].filter(Boolean).join("، ")}</p>
                     <Link href={`/business/${business.slug}`}>مشاهدهٔ غرفه و راه تماس</Link>
+                    <p><Link href={`/business/${business.slug}#quote`}>درخواست قیمت از همین غرفه</Link></p>
                   </article>
                 ))}
               </div>
@@ -141,7 +148,8 @@ export default async function CityCategoryPage({ params }: { params: Promise<Par
 
           <section className="national-discovery-section" aria-labelledby="services-title">
             <h2 id="services-title">خدمات مرتبط</h2>
-            <ul className="national-discovery-service-list">{page.category.services.slice(0, 12).map((service) => <li key={service}>{service}</li>)}</ul>
+            <p>برای مقایسهٔ نوع خدمت، فهرست‌های سراسری زیر را ببینید؛ حضور غرفه در شهر شما فقط در فهرست محلی بالا تأیید شده است.</p>
+            <ul className="national-discovery-service-list">{serviceLinks.map((service) => <li key={service.href}><Link href={service.href}>{service.name}</Link></li>)}</ul>
             <p><Link href={`/category/${page.category.slug}`}>راهنمای دسته و خدمات مرتبط</Link></p>
           </section>
 

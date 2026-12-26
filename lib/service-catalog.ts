@@ -34,3 +34,17 @@ export function serviceSlug(name: string) { return name.replace(/[\s\u200c]+/g, 
 export function servicePath(item: ServiceEntry) { const primary = serviceCatalog.find(entry => entry.name === item.name) || item; return "/services/" + primary.category + "/" + encodeURIComponent(serviceSlug(primary.name)); }
 export function findService(category: string, slug: string) { let decoded: string; try { decoded = decodeURIComponent(slug); } catch { return undefined; } return serviceCatalog.find(item => item.category === category && serviceSlug(item.name) === decoded); }
 export const MIN_SERVICE_BUSINESSES = 3;
+
+/** Crawlable, canonical links for exact services selected by a real business or category. */
+export function selectedServiceLinks(category: string | null, names: readonly string[], limit = 12) {
+ const links = new Map<string, { name: string; href: string }>();
+ for (const name of names) {
+  const match = serviceCatalog.find(item => item.name === name && item.category === category)
+   || serviceCatalog.find(item => item.name === name);
+  if (!match) continue;
+  const href = servicePath(match);
+  if (!links.has(href)) links.set(href, { name: match.name, href });
+  if (links.size >= limit) break;
+ }
+ return [...links.values()];
+}

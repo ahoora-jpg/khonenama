@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { karajAiAnswers } from "@/lib/ai-search-content";
+import { getLocalVisual } from "@/lib/visuals";
 import { ArrowUpLeft, Layers3, MapPin, PaintRoller, PanelsTopLeft, Ruler, Sofa, Wifi } from "lucide-react";
 
 const pageUrl = "https://khonenama.ir/karaj";
+const visual = getLocalVisual("interior-design");
 const pageTitle = "دکوراسیون داخلی کرج | فروشگاه‌ها، متخصصان و خدمات";
 const pageDescription =
   "فروشگاه‌ها، متخصصان و خدمات دکوراسیون داخلی کرج را در خونه نما پیدا و مقایسه کنید؛ پرده، موکت، کفپوش، کاغذ دیواری، طراحی داخلی و خانه هوشمند.";
@@ -19,6 +21,7 @@ export const metadata: Metadata = {
     description: pageDescription,
     url: pageUrl,
     siteName: "خونه نما",
+    images: [{url:visual.src,width:visual.width,height:visual.height,alt:visual.alt}],
     locale: "fa_IR",
     type: "website",
   },
