@@ -7,6 +7,8 @@ import Footer from "@/components/Footer";
 import PreferredSourceCTA from "@/components/PreferredSourceCTA";
 import { getGuide, guides, type Guide } from "@/lib/guides";
 import { serviceCatalog, servicePath } from "@/lib/service-catalog";
+import { BUSINESS_CATEGORIES } from "@/lib/business-taxonomy";
+import { nationalDiscoveryCitiesForCategory, nationalDiscoveryPath } from "@/lib/national-discovery";
 import { getGuideVisual } from "@/lib/visuals";
 import { ArrowUpLeft, Calculator, Clock3, Link2 } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -251,6 +253,8 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
     : guide.quickAnswer || fallbackQuickAnswer || guide.excerpt;
   const priorityActions = PRIORITY_GUIDE_ACTIONS[guide.slug];
   const relatedGuides = getRelatedGuides(guide);
+  const localCategory = BUSINESS_CATEGORIES.find(item => guide.relatedCategory === "/category/" + item.slug);
+  const localCities = localCategory ? nationalDiscoveryCitiesForCategory(localCategory.slug) : [];
   const relatedServices = [...new Map(serviceCatalog.filter(item=>item.guide===guide.slug).map(item=>[servicePath(item),item])).values()].slice(0,8);
   const visibleFaqs = isCurtainInstallation
     ? [...guide.faqs, ...curtainInstallationExtraFaqs]
@@ -576,6 +580,8 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
                 <a href="/help#compare-quotes">چک‌لیست مقایسه قیمت و هزینه‌های جانبی</a>
                 <a href="/help#handover-checklist">نکات بررسی و تحویل کار</a>
               </div>
+
+              {localCategory && localCities.length > 0 && <div className="guide-side-card glass-panel"><h3>راهنما و غرفه‌های محلی</h3><p>برای شهرهای دارای راهنمای منتشرشده، محدودهٔ خدمات را بررسی کنید.</p><ul>{localCities.map(city => <li key={city.slug}><a href={nationalDiscoveryPath(city.slug,localCategory.slug)}>{localCategory.label} در {city.name}</a></li>)}</ul></div>}
 
               <PreferredSourceCTA compact />
 
