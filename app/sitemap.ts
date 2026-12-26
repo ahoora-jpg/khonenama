@@ -80,7 +80,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const liveBusinesses = await listPublishedBusinessSitemapEntries();
   const nationalDiscoveryPages: MetadataRoute.Sitemap = NATIONAL_DISCOVERY_INDEXABLE_ROUTES.map((page) => ({
     url: baseUrl + nationalDiscoveryPath(page.citySlug, page.categorySlug),
-    lastModified: nationalDiscoveryPublicationDate,
+    lastModified: page.modifiedAt ?? nationalDiscoveryPublicationDate,
     changeFrequency: "weekly",
     priority: 0.72,
   }));
