@@ -55,3 +55,31 @@ test('Booth local links target only pre-existing indexable route and matching ac
  assert.equal(m.nationalDiscoveryForBusiness('تهران','wallpaper'),null);
  assert.equal(m.nationalDiscoveryForBusiness('اصفهان',null),null);
 });
+
+test('Three grounded local-category editorial routes have unique decision guidance, canonical city links and explicit dates',()=>{
+ const m=load('lib/national-discovery.ts');
+ const routes=[['tehran','تهران','flooring'],['qom','قم','interior-design'],['mashhad','مشهد','interior-design']];
+ const intros=new Set(), notes=new Set();
+ for(const [city,cityName,category] of routes){
+  const route=m.NATIONAL_DISCOVERY_INDEXABLE_ROUTES.find(x=>x.citySlug===city && x.categorySlug===category);
+  assert.ok(route);
+  assert.equal(route.modifiedAt,'2026-12-27');
+  assert.equal(m.nationalDiscoveryForBusiness(cityName,category).href,m.nationalDiscoveryPath(city,category));
+  const editorial=m.getNationalLocalEditorial(city,category);
+  assert.ok(editorial.intro.includes(cityName));
+  assert.equal(editorial.checklist.length,3);
+  assert.ok(editorial.checklist.every(x=>x.length>70));
+  assert.equal(editorial.guideSlugs.length,3);
+  intros.add(editorial.intro);
+  for(const item of editorial.checklist)notes.add(item);
+ }
+ assert.equal(intros.size,3);
+ assert.equal(notes.size,9);
+ assert.equal(m.getNationalLocalEditorial('qom','flooring'),null);
+ assert.equal(m.isIndexableNationalDiscoveryRoute('qom','flooring'),false);
+ assert.equal(m.isIndexableNationalDiscoveryRoute('tehran','wallpaper'),false);
+ const page=fs.readFileSync('app/discover/[city]/[category]/page.tsx','utf8');
+ assert.ok(page.includes('localEditorial.checklist.map'));
+ assert.ok(page.includes('localEditorial.guideSlugs.map'));
+ assert.ok(fs.readFileSync('app/sitemap.ts','utf8').includes('page.modifiedAt ?? nationalDiscoveryPublicationDate'));
+});
