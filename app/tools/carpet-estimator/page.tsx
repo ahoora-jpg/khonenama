@@ -4,8 +4,10 @@ import type { Metadata } from "next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import CarpetEstimator from "@/components/CarpetEstimator";
+import { getCategoryVisual } from "@/lib/visuals";
 import { ArrowUpLeft, Grid3X3, Ruler } from "lucide-react";
 
+const visual = getCategoryVisual("carpet");
 const url = "https://khonenama.ir/tools/carpet-estimator";
 const title = "اندازه‌گیری موکت و محاسبه متراژ رول و تایلی | خونه‌نما";
 const description =
@@ -23,7 +25,7 @@ export const metadata: Metadata = {
     "محاسبه موکت تایلی",
   ],
   alternates: { canonical: url },
-  openGraph: { title, description, url, type: "website", locale: "fa_IR" },
+  openGraph: { title, description, url, type: "website", locale: "fa_IR", images: [{url:visual.src,width:visual.width,height:visual.height,alt:visual.alt}] },
   twitter: { card: "summary", title, description },
 };
 
