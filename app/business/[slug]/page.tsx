@@ -4,6 +4,10 @@ import { businessModelNames } from "@/lib/server/business-models";
 import GalleryModelChoice from "@/components/GalleryModelChoice";
 import BusinessGalleryImage from "@/components/BusinessGalleryImage";
 import { groupServices } from "@/lib/service-groups";
+import { selectedServiceLinks } from "@/lib/service-catalog";
+import { BUSINESS_CATEGORIES } from "@/lib/business-taxonomy";
+import { nationalDiscoveryForBusiness } from "@/lib/national-discovery";
+import { getCategoryVisual } from "@/lib/visuals";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { env } from "cloudflare:workers";
@@ -105,6 +109,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!business) return {};
 
   const { title, description, canonical } = buildBusinessProfileSeo(business);
+  const actualImage = business.media.find(item => item.kind !== "video" && item.url);
+  const genericImage = getCategoryVisual(business.category || "interior-design");
 
   return {
     title: { absolute: title },
@@ -117,7 +123,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       url: "https://khonenama.ir" + canonical,
       locale: "fa_IR",
       type: "website",
-      images: business.media[0]?.url ? [{ url: business.media[0].url, alt: business.media[0].altText || business.name }] : undefined,
+      images: actualImage ? [{ url: actualImage.url, alt: actualImage.altText || business.name }] : [{ url: genericImage.src, width: genericImage.width, height: genericImage.height, alt: "تصویر عمومی دسته؛ نه نمونه‌کار " + business.name }],
     },
   };
 }
@@ -135,6 +141,9 @@ export default async function BusinessPage({ params, searchParams }: { params: P
   }
 
   const seo = buildBusinessProfileSeo(business);
+  const publicCategory = BUSINESS_CATEGORIES.find(item => item.slug === business.category);
+  const discoveryLinks = business.source === "d1" ? selectedServiceLinks(business.category, business.services, 8) : [];
+  const publicCity = business.source === "d1" ? nationalDiscoveryForBusiness(business.city, business.category) : null;
   const modelNames = business.source === "d1" ? await businessModelNames((env as any).DB,business.id) : [];
   const albums = business.source === "d1" ? await listPublicBusinessAlbums((env as any).DB, business.id, business.planCode, business.media.map((m:any)=>m.id)) : [];
   const liveRelated = business.category && business.city.trim()
@@ -319,6 +328,7 @@ export default async function BusinessPage({ params, searchParams }: { params: P
               <div className="profile-integrated-services"><h2>خدمات و تخصص‌ها</h2>
               <div className="public-service-groups">{groupServices(business.services).map(group=><details key={group.label}><summary>{group.label}</summary><div className="service-chips">{group.items.map(service=><a key={service} href={"?"+new URLSearchParams({service,location:context.location||""}).toString()+"#quote"}>{service}</a>)}</div></details>)}</div>
               </div>
+              {business.source === "d1" && publicCategory && <nav aria-label="مقایسه خدمات و غرفه‌های مرتبط" className="profile-integrated-services"><h3>برای مقایسه با غرفه‌های دیگر</h3><p><a href={"/category/"+publicCategory.slug}>{publicCategory.label}</a>{publicCity && <>، <a href={publicCity.href}>{publicCategory.label} در {publicCity.name}</a></>}</p>{discoveryLinks.length>0 && <ul>{discoveryLinks.map(item=><li key={item.href}><a href={item.href}>{item.name}</a></li>)}</ul>}</nav>}
               <p className="profile-service-area">محدوده فعالیت: {business.serviceAreas.length ? business.serviceAreas.join("، ") : "برای محدوده ارائه خدمت با کسب‌وکار هماهنگ کنید."}</p>
               {business.coverageNote && <p className="profile-coverage-note" style={{whiteSpace:"pre-wrap"}}>{business.coverageNote}</p>}
               {business.source !== "demo" && <small>تأیید کسب‌وکار، امتیاز مشتریان و اشتراک سه موضوع جدا هستند؛ اشتراک تضمین کیفیت خدمت نیست.</small>}
