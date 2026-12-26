@@ -58,3 +58,10 @@ export function isIndexableNationalDiscoveryRoute(citySlug: string, categorySlug
 export function nationalDiscoveryCitiesForCategory(categorySlug: string) {
   return NATIONAL_DISCOVERY_CITIES.filter((city) => isIndexableNationalDiscoveryRoute(city.slug, categorySlug));
 }
+
+/** Only link to a published city/category landing for the booth's actual city. */
+export function nationalDiscoveryForBusiness(cityName: string, categorySlug: string | null) {
+ const city = NATIONAL_DISCOVERY_CITIES.find(item => item.name === cityName.trim());
+ const route = city && NATIONAL_DISCOVERY_INDEXABLE_ROUTES.find(item => item.citySlug === city.slug && item.categorySlug === categorySlug);
+ return city && route ? {name: city.name, href: nationalDiscoveryPath(city.slug, route.categorySlug)} : null;
+}
