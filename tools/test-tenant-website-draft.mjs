@@ -4,7 +4,7 @@ import { deflateSync } from "node:zlib";
 import { ownerLifecycleResponse,operatorLifecycleResponse } from "../lib/server/tenant-site-lifecycle.ts";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { defaultSiteContent, emptyLocaleContent, normalizeTenantSiteContent, normalizeStoredTenantSiteContent, normalizeTenantSiteDraftInput, stampTenantCatalog, tenantSiteDraftInput, MAX_TENANT_CATALOG_ITEMS, tenantSiteThemes, isTenantSiteReady, tenantSiteView } from "../lib/tenant-site-draft.ts";
+import { defaultSiteContent, emptyLocaleContent, normalizeTenantSiteContent, normalizeStoredTenantSiteContent, normalizeTenantSiteDraftInput, stampTenantCatalog, tenantSiteDraftInput, MAX_TENANT_CATALOG_ITEMS, tenantSiteThemes,tenantSiteTemplates, isTenantSiteReady, tenantSiteView } from "../lib/tenant-site-draft.ts";
 import { readTenantSiteDraft, saveTenantSiteDraft } from "../lib/server/tenant-site-draft.ts";
 import { saveTenantPresence } from "../lib/server/tenant-presence.ts";
 import { resolveTenantSitePublication,resolveTenantSitePublicationScope,consumeTenantTraffic } from "../lib/server/tenant-site-publication.ts";
@@ -23,7 +23,7 @@ const read=(db,id,fallback)=>readTenantSiteDraft(db,id,fallback,normalizeStoredT
 const localized=(name,headline,description,services=[])=>({name,headline,description,services});
 const fa=(name="کسب‌وکار الف")=>localized(name,"خدمات فارسی","معرفی فارسی",["نصب"]);
 const en=(name="Business A")=>localized(name,"English services","English introduction",["Installation"]);
-const content=(name="Business A")=>({defaultLocale:"fa",locales:{fa:fa(name+" FA")},theme:"warm",contactPhone:"09121234567",catalog:[],gallery:[]});
+const content=(name="Business A")=>({defaultLocale:"fa",locales:{fa:fa(name+" FA")},theme:"warm",template:"local",contactPhone:"09121234567",catalog:[],gallery:[]});
 const migration=(sqlite,name)=>sqlite.exec(readFileSync(new URL("../db/migrations/"+name,import.meta.url),"utf8"));
 test("Three fixed palettes, exact Persian-only content and rejection of other languages and control fields",()=>{
   assert.equal(tenantSiteThemes.length,3);
@@ -47,7 +47,7 @@ test("Legacy exact Persian shape reads as Persian only; no fabricated English co
   migration(sqlite,"0028_tenant_website_drafts.sql");
   sqlite.prepare("INSERT INTO tenant_website_drafts VALUES(?,?,?)").run(1,JSON.stringify(old),"2026-12-01T10:00:00Z");
   const normalized=normalizeTenantSiteContent(old);
-  assert.deepEqual(normalized,{defaultLocale:"fa",locales:{fa:{name:old.name,headline:old.headline,description:old.description,services:old.services}},theme:"studio",contactPhone:"",catalog:[],gallery:[]});
+  assert.deepEqual(normalized,{defaultLocale:"fa",locales:{fa:{name:old.name,headline:old.headline,description:old.description,services:old.services}},theme:"studio",template:"local",contactPhone:"",catalog:[],gallery:[]});
   assert.deepEqual((await read(db,1,defaultSiteContent("الف"))).content,normalized);
   assert.equal(sqlite.prepare("SELECT content_json FROM tenant_website_drafts WHERE business_id=1").get().content_json,JSON.stringify(old));
   sqlite.prepare("UPDATE tenant_website_drafts SET content_json='{}' WHERE business_id=1").run();
@@ -322,7 +322,7 @@ test("Catalog draft accepts explicit Toman or quote only; rejects malformed pric
   assert.equal(normalizeTenantSiteDraftInput({...base,catalog:[item,item]}),null);
   assert.equal(normalizeTenantSiteDraftInput({...base,catalog:Array.from({length:MAX_TENANT_CATALOG_ITEMS+1},(_,i)=>({...item,id:"catalog-"+i}))}),null);
   assert.equal(normalizeTenantSiteDraftInput({...base,locales:{fa:fa(),en:en()},catalog:[item]}),null);
-  const {catalog,gallery,...legacy}=base;
+  const {catalog,gallery,template,...legacy}=base;
   assert.equal(normalizeTenantSiteDraftInput(legacy),null);
   assert.deepEqual(normalizeStoredTenantSiteContent(legacy).catalog,[]);
 });
@@ -397,7 +397,7 @@ test("Private immutable raster store validates MIME, size, content, alt and tena
   assert.ok(normalizeTenantSiteDraftInput(good));
   for(const gallery of [[{id:aId,alt:""}],[{id:aId,alt:"<img>"}],[{id:"https://other.example/a",alt:"پرده"}],[{id:aId,alt:"پرده",url:"https://other.example/a"}],[{id:aId,alt:"پرده"},{id:aId,alt:"تکراری"}]])assert.equal(normalizeTenantSiteDraftInput({...good,gallery}),null);
   assert.equal(normalizeTenantSiteDraftInput({...good,gallery:Array.from({length:7},(_,i)=>({id:String(i).repeat(64),alt:"عکس"}))}),null);
-  const {gallery,...legacy}=good;
+  const {gallery,template,...legacy}=good;
   assert.equal(normalizeTenantSiteDraftInput(legacy),null);
   assert.deepEqual(normalizeStoredTenantSiteContent(legacy).gallery,[]);
   const privateImage=tenantImageResponse(await readTenantImage(db,1,aId));
@@ -494,4 +494,22 @@ test("Owner/operator HTTP lifecycle: verified revision, atomic pilot approval, t
  assert.ok(await resolve(db,{slug:"tenant-b",now}));
  await saveTenantPresence(db,2,"booth");await saveTenantPresence(db,2,"both");
  assert.equal(await resolve(db,{slug:"tenant-b",now}),null);
+});
+
+test("Six Persian templates render different document structures and preserve selected template in snapshot",()=>{
+ assert.equal(tenantSiteTemplates.length,6);
+ const base={...content(),gallery:[{id:"a".repeat(64),alt:"تصویر نمونه"}],catalog:[{...catalogInput(),updatedAt:"2026-12-26T08:00:00.000Z",priceUpdatedAt:"2026-12-26T08:00:00.000Z"}]};
+ const bodies=tenantSiteTemplates.map(({id})=>{
+  const stored=normalizeStoredTenantSiteContent({...base,template:id});assert.equal(stored.template,id);
+  const html=renderTenantSiteHtml(tenantSiteView(stored,"fa"),"tenant-a");
+  assert.match(html,new RegExp('class="template-'+id+'"'));assert.match(html,/<html lang="fa" dir="rtl">/);
+  assert.match(html,/max-width:680px/);assert.match(html,/grid-template-columns:1fr/);
+  assert.match(html,/تصویر نمونه/);assert.match(html,/تومان/);
+  return html.split("<main>")[1].split("</main>")[0];
+ });
+ assert.equal(new Set(bodies).size,6);
+ assert.equal(normalizeTenantSiteDraftInput({...tenantSiteDraftInput(base),template:"<script>"}),null);
+ const {template,...old}=base;assert.equal(normalizeStoredTenantSiteContent(old).template,"local");assert.equal(normalizeTenantSiteDraftInput(tenantSiteDraftInput(old)),null);
+ const preview=renderTenantSiteHtml(tenantSiteView({...base,template:"luxury"},"fa"),"",true,true);
+ assert.match(preview,/تصویر نمایشی/);assert.doesNotMatch(preview,/src="\/sites\/|href="tel:/);
 });
