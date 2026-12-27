@@ -8,7 +8,7 @@ import { readTenantSiteDraft, saveTenantSiteDraft } from "../lib/server/tenant-s
 import { saveTenantPresence } from "../lib/server/tenant-presence.ts";
 import { resolveTenantSitePublication,resolveTenantSitePublicationScope } from "../lib/server/tenant-site-publication.ts";
 import { renderTenantSiteHtml } from "../lib/server/tenant-site-html.ts";
-import { validTenantImage,saveTenantImage,readTenantImage,ownsTenantGallery,tenantImageResponse,MAX_IMAGE_BYTES } from "../lib/server/tenant-site-media.ts";
+import { validTenantImage,saveTenantImage,readTenantImage,ownsTenantGallery,tenantImageResponse,tenantPrivateImageResponse,tenantPrivateUploadResponse,MAX_IMAGE_BYTES } from "../lib/server/tenant-site-media.ts";
 import { tenantPublicImageResponse } from "../lib/server/tenant-site-public-media.ts";
 import { tenantSitePilotResponse } from "../lib/server/tenant-site-pilot-page.ts";
 import { prepareTenantSiteReview, confirmTenantSiteOwner, reviewTenantSiteProposal, withdrawTenantSiteProposal, revokeTenantSiteCandidate } from "../lib/server/tenant-site-review.ts";
@@ -433,8 +433,28 @@ test("Media entry points scope active owner and have no external URL, public wri
   assert.match(owner,/getOwnedBusiness\(request\)/);assert.match(owner,/role='owner'/);assert.match(owner,/status='active'/);
   const put=readFile("../app/api/me/business/website-draft/route.ts");
   assert.match(put,/ownsTenantGallery\(owned.db,businessId,requested.gallery\)/);assert.match(put,/OWNER_REQUIRED/);
-  const privateRoute=readFile("../app/api/me/business/website-media/[id]/route.ts");assert.match(privateRoute,/getWebsiteMediaOwner\(request\)/);
-  assert.match(privateRoute,/readTenantImage\(owned.db,owned.businessId/);
+  const privateRoute=readFile("../app/api/me/business/website-media/[id]/route.ts");assert.match(privateRoute,/getWebsiteMediaOwner/);
+  assert.match(privateRoute,/tenantPrivateImageResponse\(request,\(await params\).id,getWebsiteMediaOwner\)/);
   const publicRoute=readFile("../app/sites/[slug]/fa/media/[id]/route.ts");assert.doesNotMatch(publicRoute,/export async function (POST|PUT|DELETE|PATCH)/);
   assert.doesNotMatch(readFile("../components/TenantSiteGalleryEditor.tsx"),/imagekit|r2\.dev|https?:\/\//i);
+});
+
+test("Private route response allows only authenticated owner scope; no public draft bytes",async()=>{
+  const {db,sqlite}=fixture();migration(sqlite,"0030_tenant_website_media.sql");
+  const a=await saveTenantImage(db,1,png(240),"image/png"),b=await saveTenantImage(db,2,png(180),"image/png");
+  // Substitute only the active owner/session resolver boundary; request IDs never determine tenant.
+  const get=(id,owner)=>tenantPrivateImageResponse(new Request("https://khonenama.ir/api/me/business/website-media/"+id),id,async()=>owner?{db,businessId:owner}:null);
+  assert.equal((await get(a,null)).status,404);assert.equal((await get(a,2)).status,404);assert.equal((await get(b,1)).status,404);
+  assert.equal((await get(a,1)).status,200);assert.equal((await get(b,2)).status,200);
+  assert.match((await get(a,1)).headers.get("Cache-Control"),/no-store/);
+});
+
+test("Private upload response authenticates before reading bytes, rejects malformed image and alt, stores only verified owner tenant",async()=>{
+  const {db,sqlite}=fixture();migration(sqlite,"0030_tenant_website_media.sql");
+  const post=(owner,bytes=png(),mime="image/png",alt="نمونه پرده")=>tenantPrivateUploadResponse(new Request("https://khonenama.ir/api/me/business/website-media",{method:"POST",headers:{"Content-Type":mime,"X-Image-Alt":encodeURIComponent(alt)},body:bytes}),async()=>owner?{db,businessId:owner}:null);
+  assert.equal((await post(null)).status,403);assert.equal((await post(1,png(),"image/png","")).status,400);
+  assert.equal((await post(1,png(),"image/svg+xml")).status,400);assert.equal((await post(1,new Uint8Array(MAX_IMAGE_BYTES+1))).status,413);
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM tenant_website_media").get().n,0);
+  const reply=await post(1);assert.equal(reply.status,200);const data=await reply.json();assert.equal(data.image.alt,"نمونه پرده");
+  assert.ok(await readTenantImage(db,1,data.image.id));assert.equal(await readTenantImage(db,2,data.image.id),null);
 });

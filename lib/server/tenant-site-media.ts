@@ -1,3 +1,4 @@
+import { normalizeTenantGallery } from "../tenant-site-draft.ts";
 import type { TenantGalleryItem } from "../tenant-site-draft";
 const idValid=(id:unknown):id is string=>typeof id==="string"&&/^[a-f0-9]{64}$/.test(id);
 export const MAX_IMAGE_BYTES=256*1024;
@@ -79,4 +80,26 @@ export async function readImageRequest(request:Request):Promise<Uint8Array|null>
   const chunks:Uint8Array[]=[];let total=0;
   for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>MAX_IMAGE_BYTES){await reader.cancel();return null;}chunks.push(value);}
   const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}return bytes;
+}
+
+type PrivateImageOwner={db:unknown;businessId:number};
+/** The route passes a verified active owner resolver, never an id from a request. */
+export async function tenantPrivateImageResponse(request:Request,id:unknown,resolveOwner:(request:Request)=>Promise<PrivateImageOwner|null>):Promise<Response>{
+  try{const owned=await resolveOwner(request);return tenantImageResponse(owned?await readTenantImage(owned.db,owned.businessId,id):null);}catch{return tenantImageResponse(null);}
+}
+
+export async function tenantPrivateUploadResponse(request:Request,resolveOwner:(request:Request)=>Promise<PrivateImageOwner|null>):Promise<Response>{
+  const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
+  try{
+    const owned=await resolveOwner(request);
+    if(!owned)return reply({ok:false,error:"UNAVAILABLE"},403);
+    const alt=decodeURIComponent(request.headers.get("X-Image-Alt")||"");
+    const valid=normalizeTenantGallery([{id:"a".repeat(64),alt}]);
+    if(!valid)return reply({ok:false,error:"INVALID_ALT"},400);
+    const bytes=await readImageRequest(request);
+    if(!bytes)return reply({ok:false,error:"TOO_LARGE"},413);
+    const id=await saveTenantImage(owned.db,owned.businessId,bytes,request.headers.get("Content-Type")||"");
+    if(!id)return reply({ok:false,error:"INVALID_IMAGE_OR_LIMIT"},400);
+    return reply({ok:true,image:{id,alt:valid[0].alt}});
+  }catch{return reply({ok:false,error:"UPLOAD_FAILED"},400);}
 }
