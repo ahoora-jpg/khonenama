@@ -10,8 +10,12 @@ export async function GET(request: Request) {
   if (!owned) return reply({ok:false,error:"UNAUTHENTICATED"},401);
   const businessId=Number(owned.business.id);
   if ((await readTenantPresence(owned.db,businessId)).mode === "booth") return reply({ok:false,error:"WEBSITE_NOT_REQUESTED"},403);
-  const draft=await readTenantSiteDraft(owned.db,businessId,defaultSiteContent(owned.business.name));
-  return reply({ok:true,draft});
+  try {
+    const draft=await readTenantSiteDraft(owned.db,businessId,defaultSiteContent(owned.business.name),normalizeTenantSiteContent);
+    return reply({ok:true,draft});
+  } catch {
+    return reply({ok:false,error:"LOAD_FAILED"},500);
+  }
 }
 export async function PUT(request: Request) {
   const owned = await getOwnedBusiness(request);
@@ -28,7 +32,7 @@ export async function PUT(request: Request) {
       const {done,value}=await reader.read();
       if(done) break;
       length+=value.byteLength;
-      if(length>16000){await reader.cancel();return reply({ok:false,error:"TOO_LARGE"},413);}
+      if(length>32768){await reader.cancel();return reply({ok:false,error:"TOO_LARGE"},413);}
       input+=decoder.decode(value,{stream:true});
     }
     input+=decoder.decode();

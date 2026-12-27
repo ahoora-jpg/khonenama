@@ -1,12 +1,14 @@
 import type { TenantSiteContent, TenantSiteDraft } from "../tenant-site-draft";
 const noTable = (error: unknown) => /no such table.*tenant_website_drafts/i.test(String(error));
 const validId = (id: number) => Number.isSafeInteger(id) && id > 0;
-export async function readTenantSiteDraft(db: any, businessId: number, fallback: TenantSiteContent): Promise<TenantSiteDraft> {
+export async function readTenantSiteDraft(db: any, businessId: number, fallback: TenantSiteContent, normalize: (input:unknown)=>TenantSiteContent|null): Promise<TenantSiteDraft> {
   if (!validId(businessId)) throw Error("INVALID_BUSINESS");
   try {
     const row = await db.prepare("SELECT content_json, updated_at FROM tenant_website_drafts WHERE business_id=?").bind(businessId).first();
     if (!row) return { content: fallback, updatedAt: null };
-    return { content: JSON.parse(row.content_json), updatedAt: row.updated_at };
+    const content=normalize(JSON.parse(row.content_json));
+    if (!content) throw Error("INVALID_STORED_DRAFT");
+    return { content, updatedAt: row.updated_at };
   } catch (error) {
     if (noTable(error)) return { content: fallback, updatedAt: null };
     throw error;
