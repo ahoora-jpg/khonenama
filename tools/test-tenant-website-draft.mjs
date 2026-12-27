@@ -7,6 +7,7 @@ import { readTenantSiteDraft, saveTenantSiteDraft } from "../lib/server/tenant-s
 import { saveTenantPresence } from "../lib/server/tenant-presence.ts";
 import { resolveTenantSitePublication } from "../lib/server/tenant-site-publication.ts";
 import { renderTenantSiteHtml } from "../lib/server/tenant-site-html.ts";
+import { tenantSitePilotResponse } from "../lib/server/tenant-site-pilot-page.ts";
 import { prepareTenantSiteReview, confirmTenantSiteOwner, reviewTenantSiteProposal, withdrawTenantSiteProposal, revokeTenantSiteCandidate } from "../lib/server/tenant-site-review.ts";
 function fixture() {
   const sqlite=new DatabaseSync(":memory:");
@@ -151,10 +152,12 @@ test("Private APIs scope ownership; pilot path is fail-closed and not in sitemap
   assert.match(editor,/متن آن زبان هنگام ذخیره از پیش‌نویس حذف/);
   assert.doesNotMatch(editor,/\/api\/billing|\/api\/businesses\/.*\/quote/);
   const pilot=readFile("../app/sites/[slug]/[locale]/route.ts");
-  assert.match(pilot,/TENANT_WEBSITE_PUBLIC_RENDERING/);
-  assert.match(pilot,/private, no-store/);
-  assert.match(pilot,/"X-Robots-Tag":"noindex, nofollow"/);
-  assert.match(pilot,/Content-Language/);
+  assert.match(pilot,/tenantSitePilotResponse/);
+  const responseHandler=readFile("../lib/server/tenant-site-pilot-page.ts");
+  assert.match(responseHandler,/TENANT_WEBSITE_PUBLIC_RENDERING/);
+  assert.match(responseHandler,/private, no-store/);
+  assert.match(responseHandler,/"X-Robots-Tag":"noindex, nofollow"/);
+  assert.match(responseHandler,/Content-Language/);
   assert.doesNotMatch(pilot,/export async function (POST|PUT|DELETE|PATCH)/);
   assert.doesNotMatch(readFile("../wrangler.jsonc"),/TENANT_WEBSITE_PUBLIC_RENDERING/);
   assert.doesNotMatch(readFile("../app/sitemap.ts"),/\/sites\//);
@@ -242,4 +245,46 @@ test("Two-tenant dry-run approval to renderer fixture: no access until owner and
   assert.ok(await resolve(db,{slug:"tenant-b",now:new Date("2026-12-27T23:59:00Z")}));
   assert.equal(sqlite.prepare("SELECT revoked_at FROM tenant_website_publications WHERE business_id=2").get().revoked_at,null);
   assert.equal(await resolve(db,{slug:"tenant-b",now:later}),null);
+});
+
+test("End-to-end pilot response handler returns 404 before provisioning, on expiry or revocation; two tenants never mix",async()=>{
+  const {db,sqlite}=fixture();
+  migration(sqlite,"0029_tenant_website_publications.sql");
+  await saveTenantPresence(db,1,"website");await saveTenantPresence(db,2,"both");
+  const handlerDeps={resolve:(db,input)=>resolveTenantSitePublication(db,input,deps),render:renderTenantSiteHtml};
+  const get=(slug,locale,when="2026-12-27T09:00:00Z",flag="enabled",host="khonenama.ir")=>tenantSitePilotResponse(new Request("https://"+host+"/sites/"+slug+"/"+locale),{slug,locale},{DB:db,TENANT_WEBSITE_PUBLIC_RENDERING:flag},handlerDeps,new Date(when));
+  const assertUnavailable=async response=>{
+    assert.equal(response.status,404);
+    assert.equal(await response.text(),"Not found");
+    assert.match(response.headers.get("Cache-Control"),/no-store/);
+    assert.equal(response.headers.get("X-Robots-Tag"),"noindex, nofollow");
+  };
+  await assertUnavailable(await get("tenant-a","en"));
+  await assertUnavailable(await get("tenant-b","fa"));
+  const op={authenticated:true,canReview:true};
+  const created=["2026-12-26T08:00:00.000Z","2026-12-26T09:00:00.000Z"];
+  const insert=sqlite.prepare("INSERT INTO tenant_website_publications VALUES(?,?,?,?,?,?,?)");
+  for(const [id,mode,status,slug,name,expires] of [[1,"website","draft","tenant-a","Approved Tenant A","2026-12-29T00:00:00Z"],[2,"both","published","tenant-b","Approved Tenant B","2026-12-28T00:00:00Z"]]){
+    const scope={businessId:id,businessStatus:status,requestedMode:mode};
+    const owner={authenticated:true,role:"owner",businessId:id},draft={content:content(name),updatedAt:created[id-1]};
+    const prepared=await prepareTenantSiteReview(owner,scope,draft,deps);
+    const proposal=await confirmTenantSiteOwner(owner,scope,draft,{confirmed:true,revision:prepared.revision},new Date("2026-12-26T10:00:00Z"),deps);
+    const approved=await reviewTenantSiteProposal(op,scope,proposal,{kind:"approve",revision:proposal.revision,slug,expires:new Date(expires)},new Date("2026-12-27T06:00:00Z"),deps);
+    // Test-only fixture, not a production approval write.
+    const c=approved.candidate;insert.run(c.businessId,c.slug,c.snapshotJson,c.ownerApprovedAt,c.operatorApprovedAt,c.expiresAt,c.revokedAt);
+  }
+  await assertUnavailable(await get("tenant-a","en","2026-12-27T09:00:00Z","disabled"));
+  await assertUnavailable(await get("tenant-a","en","2026-12-27T09:00:00Z","enabled","example.com"));
+  const a=await get("tenant-a","en"),b=await get("tenant-b","fa");
+  assert.equal(a.status,200);assert.equal(b.status,200);
+  assert.equal(a.headers.get("Content-Language"),"en");assert.equal(b.headers.get("Content-Language"),"fa");
+  assert.match(a.headers.get("Cache-Control"),/no-store/);
+  const aHtml=await a.text(),bHtml=await b.text();
+  assert.match(aHtml,/<html lang="en" dir="ltr">/);assert.match(bHtml,/<html lang="fa" dir="rtl">/);
+  assert.match(aHtml,/Approved Tenant A EN/);assert.doesNotMatch(aHtml,/Approved Tenant B/);
+  assert.match(bHtml,/Approved Tenant B FA/);assert.doesNotMatch(bHtml,/Approved Tenant A/);
+  await assertUnavailable(await get("tenant-b","fa","2026-12-28T00:00:00Z"));
+  sqlite.prepare("UPDATE tenant_website_publications SET revoked_at=? WHERE business_id=1").run("2026-12-27T09:05:00Z");
+  await assertUnavailable(await get("tenant-a","en","2026-12-27T09:06:00Z"));
+  assert.equal((await get("tenant-b","en","2026-12-27T09:06:00Z")).status,200);
 });
