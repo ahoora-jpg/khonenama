@@ -1,3 +1,5 @@
+import { isTenantPresence } from "@/lib/tenant-presence";
+import { saveTenantPresence } from "@/lib/server/tenant-presence";
 import { setInstallmentOption } from "@/lib/server/business-installments";
 import {recordAcquisitionStage,recordAcquisitionConversion} from '@/lib/server/sms/acquisition';
 import { ensureBusinessCoverage } from "@/lib/server/business-coverage";
@@ -63,6 +65,8 @@ export async function POST(request: Request) {
     }
 
     const quickMode = body?.mode === "quick";
+    const presenceMode = body?.presenceMode === undefined ? "booth" : body.presenceMode;
+    if (!isTenantPresence(presenceMode)) return Response.json({ ok: false, error: "INVALID_PRESENCE" }, { status: 400 });
     let ownerName = cleanText(body?.ownerName, 120);
     const phone = normalizeIranPhone(cleanText(body?.phone, 32));
     const email = cleanText(body?.email, 160).toLowerCase();
@@ -279,7 +283,7 @@ export async function POST(request: Request) {
     }
 
     stage = "business-create";
-    const publicationStatus = categories.length && selectedServices.length ? "published" : "draft";
+    const publicationStatus = presenceMode !== "website" && categories.length && selectedServices.length ? "published" : "draft";
     const slug = await createUniqueBusinessSlug(db, businessName, city);
     const business = await db
       .prepare(
@@ -320,6 +324,8 @@ export async function POST(request: Request) {
     await ensureBusinessCoverage(db);
     relationStatements.push(db.prepare("INSERT INTO business_coverage_notes(business_id,note) VALUES (?,?)").bind(createdBusinessId,typeof body.coverageNote === "string" ? body.coverageNote.trim().slice(0,500) : ""));
     await db.batch(relationStatements);
+    // The standalone-only applicant has a private business record, never an automatically published booth.
+    if (presenceMode !== "booth") await saveTenantPresence(db, createdBusinessId, presenceMode);
 
     stage = "services-save";
     for (const service of selectedServices) {
@@ -384,6 +390,7 @@ export async function POST(request: Request) {
           id: createdBusinessId,
           slug,
           status: publicationStatus,
+          presenceMode,
           verificationStatus: "unverified",
         },
         owner: {

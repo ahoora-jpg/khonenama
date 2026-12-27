@@ -64,3 +64,14 @@ test("Routes derive owner identity at server and keep admin response private", (
   assert.match(panel,/بدون تعهد خرید/);
   assert.match(panel,/سایت هنوز فعال نشده است/);
 });
+
+test("New applicants can request a website without auto-publishing a booth", () => {
+  const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
+  const registration=read("../app/api/businesses/register/route.ts");
+  const wizard=read("../components/BusinessOnboardingWizard.tsx");
+  assert.match(registration,/const presenceMode = body\?\.presenceMode === undefined \? "booth" : body\.presenceMode/);
+  assert.match(registration,/presenceMode !== "website" && categories\.length && selectedServices\.length \? "published" : "draft"/);
+  assert.match(registration,/saveTenantPresence\(db, createdBusinessId, presenceMode\)/);
+  assert.match(wizard,/saved\?\.presenceMode === "website"/);
+  assert.match(wizard,/هیچ غرفه‌ای در فهرست عمومی منتشر نشده است/);
+});
