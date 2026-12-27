@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { normalizeTenantSiteContent, normalizeTenantSiteDraftInput, tenantSiteDraftInput, tenantSiteThemes, type TenantSiteContent, type TenantSiteLocaleContent } from "@/lib/tenant-site-draft";
 import TenantSiteDraftView from "@/components/TenantSiteDraftView";
 import TenantSiteCatalogEditor from "@/components/TenantSiteCatalogEditor";
+import TenantSiteLifecycle from "@/components/TenantSiteLifecycle";
 import TenantSiteGalleryEditor from "@/components/TenantSiteGalleryEditor";
 export default function TenantSiteDraftEditor() {
   const [form,setForm]=useState<TenantSiteContent|null>(null);
@@ -61,6 +62,7 @@ export default function TenantSiteDraftEditor() {
       </fieldset>
       <h3>نمای خصوصی سایت</h3>
       <TenantSiteDraftView content={content} locale="fa"/>
+      <TenantSiteLifecycle/>
     </>}
   </section>;
 }

@@ -33,7 +33,7 @@ async function snapshot(scope:ReviewScope,draft:TenantSiteDraft,deps:ReviewDepen
 /**
  * Dry-run review planning only. These helpers prepare independently approved
  * snapshot candidates; they never persist, activate a website, grant a role,
- * create a slug/domain, charge or call any external service. No endpoint calls them.
+ * create a slug/domain, charge or call any external service. The pilot-only lifecycle uses these planners behind a separate disabled flag.
  */
 export async function prepareTenantSiteReview(actor:ReviewActor,scope:ReviewScope,draft:TenantSiteDraft,deps:ReviewDependencies):Promise<ReviewSnapshot|null>{
   return ownerMatches(actor,scope)?snapshot(scope,draft,deps):null;

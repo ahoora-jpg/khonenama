@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
+import { ownerLifecycleResponse,operatorLifecycleResponse } from "../lib/server/tenant-site-lifecycle.ts";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { defaultSiteContent, emptyLocaleContent, normalizeTenantSiteContent, normalizeStoredTenantSiteContent, normalizeTenantSiteDraftInput, stampTenantCatalog, tenantSiteDraftInput, MAX_TENANT_CATALOG_ITEMS, tenantSiteThemes, isTenantSiteReady, tenantSiteView } from "../lib/tenant-site-draft.ts";
 import { readTenantSiteDraft, saveTenantSiteDraft } from "../lib/server/tenant-site-draft.ts";
 import { saveTenantPresence } from "../lib/server/tenant-presence.ts";
-import { resolveTenantSitePublication,resolveTenantSitePublicationScope } from "../lib/server/tenant-site-publication.ts";
+import { resolveTenantSitePublication,resolveTenantSitePublicationScope,consumeTenantTraffic } from "../lib/server/tenant-site-publication.ts";
 import { renderTenantSiteHtml } from "../lib/server/tenant-site-html.ts";
 import { validTenantImage,saveTenantImage,readTenantImage,ownsTenantGallery,tenantImageResponse,tenantPrivateImageResponse,tenantPrivateUploadResponse,MAX_IMAGE_BYTES } from "../lib/server/tenant-site-media.ts";
 import { tenantPublicImageResponse } from "../lib/server/tenant-site-public-media.ts";
@@ -76,7 +77,7 @@ const deps={normalize:normalizeTenantSiteContent,isReady:isTenantSiteReady,view:
 const input={featureFlag:"enabled",protocol:"https:",hostname:"khonenama.ir",slug:"tenant-a",locale:"fa",now:new Date("2026-12-27T09:00:00Z")};
 const resolve=(db,changes={})=>resolveTenantSitePublication(db,{...input,...changes},deps);
 function grant(sqlite,id,slug,snapshot,owner="2026-12-01T00:00:00Z",operator="2026-12-02T00:00:00Z",expires="2027-01-01T00:00:00Z",revoked=null){
-  sqlite.prepare("INSERT INTO tenant_website_publications VALUES(?,?,?,?,?,?,?)").run(id,slug,JSON.stringify(snapshot),owner,operator,expires,revoked);
+  sqlite.prepare("INSERT INTO tenant_website_publications VALUES(?,?,?,?,?,?,?,?,?)").run(id,slug,JSON.stringify(snapshot),owner,operator,expires,revoked,operator,"pilot_active");
 }
 test("Pilot is disabled even if a draft or entitlement exists; empty migration provisions nothing",async()=>{
   const {db,sqlite}=fixture();
@@ -227,8 +228,8 @@ test("Two-tenant dry-run approval to renderer fixture: no access until owner and
   assert.equal(decisionA.kind,"candidate");assert.equal(decisionB.kind,"candidate");
   assert.equal(sqlite.prepare("SELECT count(*) n FROM tenant_website_publications").get().n,0);
   // Only test fixture inserts candidates; no production writer or endpoint is defined.
-  const insert=sqlite.prepare("INSERT INTO tenant_website_publications VALUES(?,?,?,?,?,?,?)");
-  const provisionFixture=c=>insert.run(c.businessId,c.slug,c.snapshotJson,c.ownerApprovedAt,c.operatorApprovedAt,c.expiresAt,c.revokedAt);
+  const insert=sqlite.prepare("INSERT INTO tenant_website_publications VALUES(?,?,?,?,?,?,?,?,?)");
+  const provisionFixture=c=>insert.run(c.businessId,c.slug,c.snapshotJson,c.ownerApprovedAt,c.operatorApprovedAt,c.expiresAt,c.revokedAt,c.operatorApprovedAt,"pilot_active");
   provisionFixture(decisionA.candidate);
   assert.equal(await resolve(db,{slug:"tenant-b"}),null);
   provisionFixture(decisionB.candidate);
@@ -268,7 +269,7 @@ test("End-to-end pilot response handler returns 404 before provisioning, on expi
   await assertUnavailable(await get("tenant-b","fa"));
   const op={authenticated:true,canReview:true};
   const created=["2026-12-26T08:00:00.000Z","2026-12-26T09:00:00.000Z"];
-  const insert=sqlite.prepare("INSERT INTO tenant_website_publications VALUES(?,?,?,?,?,?,?)");
+  const insert=sqlite.prepare("INSERT INTO tenant_website_publications VALUES(?,?,?,?,?,?,?,?,?)");
   for(const [id,mode,status,slug,name,expires] of [[1,"website","draft","tenant-a","Approved Tenant A","2026-12-29T00:00:00Z"],[2,"both","published","tenant-b","Approved Tenant B","2026-12-28T00:00:00Z"]]){
     const scope={businessId:id,businessStatus:status,requestedMode:mode};
     const owner={authenticated:true,role:"owner",businessId:id},draft={content:content(name),updatedAt:created[id-1]};
@@ -276,7 +277,7 @@ test("End-to-end pilot response handler returns 404 before provisioning, on expi
     const proposal=await confirmTenantSiteOwner(owner,scope,draft,{confirmed:true,revision:prepared.revision},new Date("2026-12-26T10:00:00Z"),deps);
     const approved=await reviewTenantSiteProposal(op,scope,proposal,{kind:"approve",revision:proposal.revision,slug,expires:new Date(expires)},new Date("2026-12-27T06:00:00Z"),deps);
     // Test-only fixture, not a production approval write.
-    const c=approved.candidate;insert.run(c.businessId,c.slug,c.snapshotJson,c.ownerApprovedAt,c.operatorApprovedAt,c.expiresAt,c.revokedAt);
+    const c=approved.candidate;insert.run(c.businessId,c.slug,c.snapshotJson,c.ownerApprovedAt,c.operatorApprovedAt,c.expiresAt,c.revokedAt,c.operatorApprovedAt,"pilot_active");
   }
   await assertUnavailable(await get("tenant-a","fa","2026-12-27T09:00:00Z","disabled"));
   await assertUnavailable(await get("tenant-a","fa","2026-12-27T09:00:00Z","enabled","example.com"));
@@ -457,4 +458,40 @@ test("Private upload response authenticates before reading bytes, rejects malfor
   assert.equal(sqlite.prepare("SELECT count(*) n FROM tenant_website_media").get().n,0);
   const reply=await post(1);assert.equal(reply.status,200);const data=await reply.json();assert.equal(data.image.alt,"نمونه پرده");
   assert.ok(await readTenantImage(db,1,data.image.id));assert.equal(await readTenantImage(db,2,data.image.id),null);
+});
+
+test("Owner/operator HTTP lifecycle: verified revision, atomic pilot approval, tenant isolation and revoke",async()=>{
+ const {db,sqlite}=fixture();sqlite.exec("ALTER TABLE businesses ADD COLUMN slug TEXT; UPDATE businesses SET slug='tenant-a' WHERE id=1; UPDATE businesses SET slug='tenant-b' WHERE id=2;");
+ for(const m of ["0027_tenant_presence_requests.sql","0028_tenant_website_drafts.sql","0029_tenant_website_publications.sql","0031_tenant_website_lifecycle.sql"])migration(sqlite,m);
+ await saveTenantPresence(db,1,"website");await saveTenantPresence(db,2,"both");
+ await saveTenantSiteDraft(db,1,content("Owner A"));await saveTenantSiteDraft(db,2,content("Owner B"));
+ const now=new Date(Date.now()+5000);
+ const req=(body)=>new Request("https://khonenama.ir/api/test",body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:undefined);
+ const owner=(id,body,flag="fixture")=>ownerLifecycleResponse(req(body),flag,async()=>id?{db,businessId:id}:null,now);
+ const op=(body,authorized=true)=>operatorLifecycleResponse(req(body),"fixture",db,authorized,now);
+ assert.equal((await owner(1,null,"off")).status,404);assert.equal((await owner(null)).status,403);
+ const a=await (await owner(1)).json(),b=await (await owner(2)).json();
+ assert.notEqual(a.revision,b.revision);assert.equal((await owner(2,{action:"submit",confirmed:true,revision:a.revision})).status,409);
+ assert.equal((await owner(1,{action:"submit",confirmed:true,revision:a.revision})).status,200);
+ assert.equal((await owner(1,{action:"submit",confirmed:true,revision:a.revision})).status,409);
+ assert.equal((await op({action:"approve",businessId:1,revision:a.revision},false)).status,403);
+ assert.equal(await resolve(db,{now}),null);
+ assert.equal((await op({action:"approve",businessId:1,revision:a.revision})).status,200);
+ assert.equal((await op({action:"approve",businessId:1,revision:a.revision})).status,409);
+ assert.equal((await resolve(db,{now})).localized.name,"Owner A FA");
+ assert.equal(await resolve(db,{slug:"tenant-b",now}),null);
+ const status=await (await owner(1)).json();assert.equal(status.entitlement.status,"pilot_active");
+ assert.ok(Date.parse(status.entitlement.expires_at)>Date.parse(status.entitlement.starts_at));
+ for(let i=0;i<60;i++)assert.equal(await consumeTenantTraffic(db,1,now),true);
+ assert.equal(await consumeTenantTraffic(db,1,now),false);assert.equal(await consumeTenantTraffic(db,2,now),true);
+ assert.equal(await consumeTenantTraffic(db,1,new Date(now.getTime()+60000)),true);
+ assert.equal((await owner(1,{action:"revoke"})).status,200);assert.equal(await resolve(db,{now}),null);
+ assert.equal((await owner(2,{action:"submit",confirmed:true,revision:b.revision})).status,200);
+ assert.equal((await owner(2,{action:"withdraw",revision:b.revision})).status,200);
+ assert.equal((await op({action:"approve",businessId:2,revision:b.revision})).status,409);
+ assert.equal((await owner(2,{action:"submit",confirmed:true,revision:b.revision})).status,200);
+ assert.equal((await op({action:"approve",businessId:2,revision:b.revision})).status,200);
+ assert.ok(await resolve(db,{slug:"tenant-b",now}));
+ await saveTenantPresence(db,2,"booth");await saveTenantPresence(db,2,"both");
+ assert.equal(await resolve(db,{slug:"tenant-b",now}),null);
 });
