@@ -1,3 +1,4 @@
+import { ownsTenantGallery } from "./tenant-site-media.ts";
 import type { TenantSiteContent, TenantSiteLocale, TenantSiteView } from "../tenant-site-draft";
 const noTable=(error:unknown)=>/no such table.*(tenant_website_publications|business_presence_requests)/i.test(String(error));
 type PublicationDependencies = {
@@ -14,7 +15,7 @@ export type TenantPilotInput = {
  * and requests cannot grant publication. It needs a deployment-side flag and a
  * separately approved, unexpired content snapshot. No provisioning code exists.
  */
-export async function resolveTenantSitePublication(db:any,input:TenantPilotInput,deps:PublicationDependencies):Promise<TenantSiteView|null>{
+export async function resolveTenantSitePublicationScope(db:any,input:TenantPilotInput,deps:PublicationDependencies):Promise<{businessId:number;view:TenantSiteView}|null>{
   const {featureFlag,protocol,hostname,slug,locale,now}=input;
   if(featureFlag!=="enabled" || protocol!=="https:" || hostname!=="khonenama.ir" || !db ||
     typeof slug!=="string" || !/^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$/.test(slug) ||
@@ -23,7 +24,7 @@ export async function resolveTenantSitePublication(db:any,input:TenantPilotInput
   const instant=now.toISOString();
   try {
     row=await db.prepare(
-      "SELECT p.snapshot_json FROM tenant_website_publications p "+
+      "SELECT p.business_id,p.snapshot_json FROM tenant_website_publications p "+
       "JOIN businesses b ON b.id=p.business_id "+
       "JOIN business_presence_requests r ON r.business_id=p.business_id "+
       "WHERE p.slug=? AND b.status IN ('draft','published') "+
@@ -39,6 +40,11 @@ export async function resolveTenantSitePublication(db:any,input:TenantPilotInput
   if(typeof row?.snapshot_json!=="string")return null;
   try {
     const content=deps.normalize(JSON.parse(row.snapshot_json));
-    return content&&deps.isReady(content)?deps.view(content,locale):null;
+    const businessId=Number(row.business_id);
+    if(!content||!deps.isReady(content)||!await ownsTenantGallery(db,businessId,content.gallery))return null;
+    const view=deps.view(content,locale);
+    return view?{businessId,view}:null;
   } catch {return null;}
 }
+
+export async function resolveTenantSitePublication(db:any,input:TenantPilotInput,deps:PublicationDependencies):Promise<TenantSiteView|null>{return (await resolveTenantSitePublicationScope(db,input,deps))?.view??null;}

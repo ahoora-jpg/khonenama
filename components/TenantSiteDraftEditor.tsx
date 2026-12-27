@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { normalizeTenantSiteContent, normalizeTenantSiteDraftInput, tenantSiteDraftInput, tenantSiteThemes, type TenantSiteContent, type TenantSiteLocaleContent } from "@/lib/tenant-site-draft";
 import TenantSiteDraftView from "@/components/TenantSiteDraftView";
 import TenantSiteCatalogEditor from "@/components/TenantSiteCatalogEditor";
+import TenantSiteGalleryEditor from "@/components/TenantSiteGalleryEditor";
 export default function TenantSiteDraftEditor() {
   const [form,setForm]=useState<TenantSiteContent|null>(null);
   const [serviceText,setServiceText]=useState("");
@@ -49,6 +50,7 @@ export default function TenantSiteDraftEditor() {
           <label className="form-row"><span>معرفی</span><textarea lang="fa" dir="rtl" rows={5} value={form.locales.fa.description} maxLength={1500} onChange={e=>updateLocale("description",e.target.value)}/></label>
           <label className="form-row"><span>خدمات (هر خدمت یک خط، حداکثر ۱۲ مورد)</span><textarea lang="fa" dir="rtl" rows={5} value={serviceText} maxLength={1212} onChange={e=>setServiceText(e.target.value)}/></label>
       </fieldset>
+      <TenantSiteGalleryEditor items={form.gallery} onChange={items=>update("gallery",items)} disabled={busy}/>
       <TenantSiteCatalogEditor items={form.catalog} onChange={items=>update("catalog",items)} disabled={busy}/>
       <fieldset disabled={busy}>
         <legend>ظاهر و تماس</legend>

@@ -1,12 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { deflateSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { defaultSiteContent, emptyLocaleContent, normalizeTenantSiteContent, normalizeStoredTenantSiteContent, normalizeTenantSiteDraftInput, stampTenantCatalog, tenantSiteDraftInput, MAX_TENANT_CATALOG_ITEMS, tenantSiteThemes, isTenantSiteReady, tenantSiteView } from "../lib/tenant-site-draft.ts";
 import { readTenantSiteDraft, saveTenantSiteDraft } from "../lib/server/tenant-site-draft.ts";
 import { saveTenantPresence } from "../lib/server/tenant-presence.ts";
-import { resolveTenantSitePublication } from "../lib/server/tenant-site-publication.ts";
+import { resolveTenantSitePublication,resolveTenantSitePublicationScope } from "../lib/server/tenant-site-publication.ts";
 import { renderTenantSiteHtml } from "../lib/server/tenant-site-html.ts";
+import { validTenantImage,saveTenantImage,readTenantImage,ownsTenantGallery,tenantImageResponse,MAX_IMAGE_BYTES } from "../lib/server/tenant-site-media.ts";
+import { tenantPublicImageResponse } from "../lib/server/tenant-site-public-media.ts";
 import { tenantSitePilotResponse } from "../lib/server/tenant-site-pilot-page.ts";
 import { prepareTenantSiteReview, confirmTenantSiteOwner, reviewTenantSiteProposal, withdrawTenantSiteProposal, revokeTenantSiteCandidate } from "../lib/server/tenant-site-review.ts";
 function fixture() {
@@ -19,7 +22,7 @@ const read=(db,id,fallback)=>readTenantSiteDraft(db,id,fallback,normalizeStoredT
 const localized=(name,headline,description,services=[])=>({name,headline,description,services});
 const fa=(name="کسب‌وکار الف")=>localized(name,"خدمات فارسی","معرفی فارسی",["نصب"]);
 const en=(name="Business A")=>localized(name,"English services","English introduction",["Installation"]);
-const content=(name="Business A")=>({defaultLocale:"fa",locales:{fa:fa(name+" FA")},theme:"warm",contactPhone:"09121234567",catalog:[]});
+const content=(name="Business A")=>({defaultLocale:"fa",locales:{fa:fa(name+" FA")},theme:"warm",contactPhone:"09121234567",catalog:[],gallery:[]});
 const migration=(sqlite,name)=>sqlite.exec(readFileSync(new URL("../db/migrations/"+name,import.meta.url),"utf8"));
 test("Three fixed palettes, exact Persian-only content and rejection of other languages and control fields",()=>{
   assert.equal(tenantSiteThemes.length,3);
@@ -43,7 +46,7 @@ test("Legacy exact Persian shape reads as Persian only; no fabricated English co
   migration(sqlite,"0028_tenant_website_drafts.sql");
   sqlite.prepare("INSERT INTO tenant_website_drafts VALUES(?,?,?)").run(1,JSON.stringify(old),"2026-12-01T10:00:00Z");
   const normalized=normalizeTenantSiteContent(old);
-  assert.deepEqual(normalized,{defaultLocale:"fa",locales:{fa:{name:old.name,headline:old.headline,description:old.description,services:old.services}},theme:"studio",contactPhone:"",catalog:[]});
+  assert.deepEqual(normalized,{defaultLocale:"fa",locales:{fa:{name:old.name,headline:old.headline,description:old.description,services:old.services}},theme:"studio",contactPhone:"",catalog:[],gallery:[]});
   assert.deepEqual((await read(db,1,defaultSiteContent("الف"))).content,normalized);
   assert.equal(sqlite.prepare("SELECT content_json FROM tenant_website_drafts WHERE business_id=1").get().content_json,JSON.stringify(old));
   sqlite.prepare("UPDATE tenant_website_drafts SET content_json='{}' WHERE business_id=1").run();
@@ -318,7 +321,7 @@ test("Catalog draft accepts explicit Toman or quote only; rejects malformed pric
   assert.equal(normalizeTenantSiteDraftInput({...base,catalog:[item,item]}),null);
   assert.equal(normalizeTenantSiteDraftInput({...base,catalog:Array.from({length:MAX_TENANT_CATALOG_ITEMS+1},(_,i)=>({...item,id:"catalog-"+i}))}),null);
   assert.equal(normalizeTenantSiteDraftInput({...base,locales:{fa:fa(),en:en()},catalog:[item]}),null);
-  const {catalog,...legacy}=base;
+  const {catalog,gallery,...legacy}=base;
   assert.equal(normalizeTenantSiteDraftInput(legacy),null);
   assert.deepEqual(normalizeStoredTenantSiteContent(legacy).catalog,[]);
 });
@@ -366,4 +369,72 @@ test("Catalog stored inside each website draft; approved snapshot keeps exact pr
   assert.doesNotMatch(aHtml,/۹۹۹٬۰۰۰|Tenant B Product|۱۷۵٬۰۰۰/);
   assert.match(bHtml,/۱۷۵٬۰۰۰ تومان/);assert.doesNotMatch(bHtml,/Tenant A Product|۱۲۵٬۰۰۰|۹۹۹٬۰۰۰/);
   assert.deepEqual(sqlite.prepare("SELECT name,status FROM businesses WHERE id IN (1,2) ORDER BY id").all().map(row=>[row.name,row.status]),[["A","draft"],["B","published"]]);
+});
+
+function png(red=255){
+  const crc=bytes=>{let v=0xffffffff;for(const byte of bytes){v^=byte;for(let i=0;i<8;i++)v=(v>>>1)^(v&1?0xedb88320:0);}return (v^0xffffffff)>>>0;};
+  const chunk=(type,data)=>{const body=Buffer.concat([Buffer.from(type),data]),header=Buffer.alloc(4),tail=Buffer.alloc(4);header.writeUInt32BE(data.length);tail.writeUInt32BE(crc(body));return Buffer.concat([header,body,tail]);};
+  const header=Buffer.alloc(13);header.writeUInt32BE(1);header.writeUInt32BE(1,4);header[8]=8;header[9]=2;
+  return new Uint8Array(Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",header),chunk("IDAT",deflateSync(Buffer.from([0,red,0,0]))),chunk("IEND",Buffer.alloc(0))]));
+}
+test("Private immutable raster store validates MIME, size, content, alt and tenant membership references",async()=>{
+  const {db,sqlite}=fixture();migration(sqlite,"0030_tenant_website_media.sql");
+  const a=png(),b=png(200);
+  assert.ok(validTenantImage(a,"image/png"));assert.equal(validTenantImage(a,"image/jpeg"),false);
+  assert.equal(validTenantImage(new Uint8Array(MAX_IMAGE_BYTES+1),"image/png"),false);
+  assert.equal(validTenantImage(new TextEncoder().encode("<svg onload='alert(1)'/>"),"image/svg+xml"),false);
+  assert.equal(validTenantImage(a.subarray(0,a.length-1),"image/png"),false);
+  const aId=await saveTenantImage(db,1,a,"image/png"),bId=await saveTenantImage(db,2,b,"image/png");
+  assert.match(aId,/^[a-f0-9]{64}$/);assert.notEqual(aId,bId);
+  assert.equal(await saveTenantImage(db,1,a,"image/png"),aId);
+  assert.equal(await readTenantImage(db,2,aId),null);assert.equal(await readTenantImage(db,1,bId),null);
+  assert.deepEqual((await readTenantImage(db,1,aId)).bytes,a);
+  assert.equal(await ownsTenantGallery(db,1,[{id:bId,alt:"پرده ب"}]),false);
+  assert.equal(await ownsTenantGallery(db,1,[{id:aId,alt:"پرده الف"}]),true);
+  assert.throws(()=>sqlite.prepare("UPDATE tenant_website_media SET encoded='bad' WHERE business_id=1").run(),/immutable/);
+  const good={...content(),gallery:[{id:aId,alt:"نمونه پرده"}]};
+  assert.ok(normalizeTenantSiteDraftInput(good));
+  for(const gallery of [[{id:aId,alt:""}],[{id:aId,alt:"<img>"}],[{id:"https://other.example/a",alt:"پرده"}],[{id:aId,alt:"پرده",url:"https://other.example/a"}],[{id:aId,alt:"پرده"},{id:aId,alt:"تکراری"}]])assert.equal(normalizeTenantSiteDraftInput({...good,gallery}),null);
+  assert.equal(normalizeTenantSiteDraftInput({...good,gallery:Array.from({length:7},(_,i)=>({id:String(i).repeat(64),alt:"عکس"}))}),null);
+  const {gallery,...legacy}=good;
+  assert.equal(normalizeTenantSiteDraftInput(legacy),null);
+  assert.deepEqual(normalizeStoredTenantSiteContent(legacy).gallery,[]);
+  const privateImage=tenantImageResponse(await readTenantImage(db,1,aId));
+  assert.equal(privateImage.status,200);assert.equal(privateImage.headers.get("Content-Type"),"image/png");assert.match(privateImage.headers.get("Cache-Control"),/no-store/);
+});
+test("Public image response uses exact approved tenant snapshot, not draft, and honors expiry/revocation",async()=>{
+  const {db,sqlite}=fixture();migration(sqlite,"0029_tenant_website_publications.sql");migration(sqlite,"0030_tenant_website_media.sql");
+  await saveTenantPresence(db,1,"website");await saveTenantPresence(db,2,"both");
+  const a=await saveTenantImage(db,1,png(240),"image/png"),b=await saveTenantImage(db,2,png(210),"image/png"),privateA=await saveTenantImage(db,1,png(180),"image/png");
+  const first={...content("Approved A"),gallery:[{id:a,alt:"نمونه الف"}]},other={...content("Approved B"),gallery:[{id:b,alt:"نمونه ب"}]};
+  const scopeResolver=(db,input)=>resolveTenantSitePublicationScope(db,input,deps);
+  const get=(slug,id,when="2026-12-27T09:00:00Z",flag="enabled",host="khonenama.ir")=>tenantPublicImageResponse(new Request("https://"+host+"/sites/"+slug+"/fa/media/"+id),{slug,id},{DB:db,TENANT_WEBSITE_PUBLIC_RENDERING:flag},scopeResolver,new Date(when));
+  await saveTenantSiteDraft(db,1,first);
+  assert.equal((await get("tenant-a",a)).status,404);
+  grant(sqlite,1,"tenant-a",first);grant(sqlite,2,"tenant-b",other);
+  await saveTenantSiteDraft(db,1,{...first,gallery:[{id:privateA,alt:"جدید"}]});
+  const response=await get("tenant-a",a);assert.equal(response.status,200);assert.deepEqual(new Uint8Array(await response.arrayBuffer()),png(240));
+  assert.match(response.headers.get("Cache-Control"),/no-store/);
+  for(const [slug,id] of [["tenant-a",privateA],["tenant-a",b],["tenant-b",a]])assert.equal((await get(slug,id)).status,404);
+  assert.equal((await get("tenant-b",b)).status,200);
+  assert.equal((await get("tenant-a",a,undefined,"disabled")).status,404);
+  assert.equal((await get("tenant-a",a,undefined,"enabled","other.example")).status,404);
+  assert.equal((await get("tenant-a",a,"2027-01-01T00:00:00Z")).status,404);
+  const html=renderTenantSiteHtml(await resolve(db),"tenant-a");assert.match(html,new RegExp("/sites/tenant-a/fa/media/"+a));assert.doesNotMatch(html,new RegExp(privateA+"|"+b));
+  sqlite.prepare("UPDATE tenant_website_publications SET revoked_at=? WHERE business_id=1").run("2026-12-27T09:01:00Z");
+  assert.equal((await get("tenant-a",a)).status,404);assert.equal((await get("tenant-b",b)).status,200);
+  sqlite.prepare("UPDATE tenant_website_publications SET revoked_at=NULL,snapshot_json=? WHERE business_id=1").run(JSON.stringify({...first,gallery:[{id:b,alt:"تصویر دیگر"}]}));
+  assert.equal((await get("tenant-a",b)).status,404);assert.equal(await resolve(db),null);
+  await saveTenantPresence(db,2,"booth");assert.equal((await get("tenant-b",b)).status,404);
+});
+test("Media entry points scope active owner and have no external URL, public write or production flag",()=>{
+  const readFile=path=>readFileSync(new URL(path,import.meta.url),"utf8");
+  const owner=readFile("../lib/server/tenant-site-media-owner.ts");
+  assert.match(owner,/getOwnedBusiness\(request\)/);assert.match(owner,/role='owner'/);assert.match(owner,/status='active'/);
+  const put=readFile("../app/api/me/business/website-draft/route.ts");
+  assert.match(put,/ownsTenantGallery\(owned.db,businessId,requested.gallery\)/);assert.match(put,/OWNER_REQUIRED/);
+  const privateRoute=readFile("../app/api/me/business/website-media/[id]/route.ts");assert.match(privateRoute,/getWebsiteMediaOwner\(request\)/);
+  assert.match(privateRoute,/readTenantImage\(owned.db,owned.businessId/);
+  const publicRoute=readFile("../app/sites/[slug]/fa/media/[id]/route.ts");assert.doesNotMatch(publicRoute,/export async function (POST|PUT|DELETE|PATCH)/);
+  assert.doesNotMatch(readFile("../components/TenantSiteGalleryEditor.tsx"),/imagekit|r2\.dev|https?:\/\//i);
 });
