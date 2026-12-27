@@ -87,3 +87,11 @@ test("Registration and dashboard share two simple choices with explicit optional
   assert.match(read("../components/BusinessOnboardingWizard.tsx"),/<TenantPresencePicker/);
   assert.match(read("../components/BusinessPresenceRequest.tsx"),/<TenantPresencePicker/);
 });
+
+test("Subscription explanation is contextual and distinguishes planned capabilities from checkout",()=>{
+ const picker=readFileSync(new URL("../components/TenantPresencePicker.tsx",import.meta.url),"utf8");
+ assert.match(picker,/wantsWebsite && <div>/);
+ assert.match(picker,/سایت اشتراکی چیست/);
+ assert.match(picker,/میزبانی و نگهداری با ماست/);
+ assert.match(picker,/این امکانات در برنامه راه‌اندازی سرویس هستند/);
+});
