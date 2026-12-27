@@ -11,6 +11,7 @@ import BusinessBrowserNotifications from "@/components/BusinessBrowserNotificati
 import BusinessReviewPanel from "@/components/BusinessReviewPanel";
 import BusinessAnalyticsPanel from "@/components/BusinessAnalyticsPanel";
 import BusinessVisibilitySettings from "@/components/BusinessVisibilitySettings";
+import BusinessPresenceRequest from "@/components/BusinessPresenceRequest";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -60,13 +61,14 @@ const nav = [
   ["نظرها", "#reviews", BadgeCheck],
   ["آمار", "#analytics", BarChart3],
   ["قالب استوری و لینک غرفه", "#public-link", Sparkles],
+  ["غرفه یا سایت اختصاصی", "#presence", Sparkles],
   ["تنظیمات", "#settings", Settings],
 ] as const;
 
 export default function BusinessDashboardContent() {
   const [activeSection, setActiveSection] = useState("media");
   useEffect(() => {
-    const sync = () => { const hash = window.location.hash.slice(1); setActiveSection(["media","overview","profile","services","leads","reviews","analytics","settings","public-link"].includes(hash) ? hash : "media"); };
+    const sync = () => { const hash = window.location.hash.slice(1); setActiveSection(["media","overview","profile","services","leads","reviews","analytics","settings","public-link","presence"].includes(hash) ? hash : "media"); };
     sync(); window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
@@ -256,6 +258,7 @@ export default function BusinessDashboardContent() {
         <div style={sectionStyle("reviews")}><BusinessReviewPanel /></div>
 
         <div style={sectionStyle("settings")}><BusinessVisibilitySettings /></div>
+        <div id="presence" style={sectionStyle("presence")}>{source === "server" && activeSection === "presence" && <BusinessPresenceRequest />}</div>
 
         <div style={sectionStyle("profile")}><BusinessPublicationPanel
           initialStatus={(profile.status || "") as any}

@@ -7,6 +7,7 @@ import AdminStoryTemplates from "@/components/AdminStoryTemplates";
 import AdminPayments from "@/components/AdminPayments";
 import AdminTaxonomySuggestions from "@/components/AdminTaxonomySuggestions";
 import AdminBrandSuggestions from "@/components/AdminBrandSuggestions";
+import AdminTenantPresenceRequests from "@/components/AdminTenantPresenceRequests";
 
 export const metadata: Metadata = {
   title: "مدیریت کسب‌وکارها | خونه نما",
@@ -20,6 +21,7 @@ export default function AdminBusinessesPage() {
       <section className="inner-page dashboard-page">
         <div className="shell">
           <AdminBusinessModeration />
+          <AdminTenantPresenceRequests />
           <AdminTaxonomySuggestions />
           <AdminBrandSuggestions />
           <AdminLaunchOffer />
