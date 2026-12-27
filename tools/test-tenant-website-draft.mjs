@@ -62,10 +62,10 @@ test("Separate bilingual draft records, no booth or payment publication changes"
 test("Draft migration and deletion scope one tenant only",async()=>{
   const {db,sqlite}=fixture();
   migration(sqlite,"0028_tenant_website_drafts.sql");
-  await saveTenantSiteDraft(db,1,defaultSiteContent("الف"));await saveTenantSiteDraft(db,2,defaultSiteContent("ب"));
+  await saveTenantSiteDraft(db,1,defaultSiteContent("الف"));await saveTenantSiteDraft(db,2,defaultSiteContent("دوم"));
   sqlite.exec("DELETE FROM businesses WHERE id=1");
   assert.equal((await read(db,1,defaultSiteContent("الف"))).updatedAt,null);
-  assert.ok((await read(db,2,defaultSiteContent("ب"))).updatedAt);
+  assert.ok((await read(db,2,defaultSiteContent("دوم"))).updatedAt);
 });
 const deps={normalize:normalizeTenantSiteContent,isReady:isTenantSiteReady,view:tenantSiteView};
 const input={featureFlag:"enabled",protocol:"https:",hostname:"khonenama.ir",slug:"tenant-a",locale:"en",now:new Date("2026-12-27T09:00:00Z")};
