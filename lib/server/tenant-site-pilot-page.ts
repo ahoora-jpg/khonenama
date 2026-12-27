@@ -9,7 +9,7 @@ const headers = {
   "Referrer-Policy":"no-referrer",
 };
 function unavailable(status=404){
-  return new Response("Not found", {status,headers:{...headers,"Content-Type":"text/plain; charset=utf-8"}});
+  return new Response("یافت نشد", {status,headers:{...headers,"Content-Type":"text/plain; charset=utf-8"}});
 }
 type PilotSettings = { DB?:unknown; TENANT_WEBSITE_PUBLIC_RENDERING?:unknown };
 type PilotDependencies = {
@@ -20,6 +20,7 @@ type PilotDependencies = {
 export async function tenantSitePilotResponse(request:Request,params:{slug:string;locale:string},settings:PilotSettings,deps:PilotDependencies,now=new Date()):Promise<Response>{
   const {slug,locale}=params;
   const url=new URL(request.url);
+  if(locale!=="fa"||url.pathname!==`/sites/${slug}/fa`)return unavailable();
   try{
     const view=await deps.resolve(settings.DB,{
       featureFlag:settings.TENANT_WEBSITE_PUBLIC_RENDERING,protocol:url.protocol,hostname:url.hostname,slug,locale,now,

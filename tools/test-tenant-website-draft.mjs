@@ -19,23 +19,23 @@ const read=(db,id,fallback)=>readTenantSiteDraft(db,id,fallback,normalizeStoredT
 const localized=(name,headline,description,services=[])=>({name,headline,description,services});
 const fa=(name="کسب‌وکار الف")=>localized(name,"خدمات فارسی","معرفی فارسی",["نصب"]);
 const en=(name="Business A")=>localized(name,"English services","English introduction",["Installation"]);
-const content=(name="Business A")=>({defaultLocale:"fa",locales:{fa:fa(name+" FA"),en:en(name+" EN")},theme:"warm",contactPhone:"09121234567",catalog:[]});
+const content=(name="Business A")=>({defaultLocale:"fa",locales:{fa:fa(name+" FA")},theme:"warm",contactPhone:"09121234567",catalog:[]});
 const migration=(sqlite,name)=>sqlite.exec(readFileSync(new URL("../db/migrations/"+name,import.meta.url),"utf8"));
-test("Three fixed palettes and exact bilingual content; no false fallback or control fields",()=>{
+test("Three fixed palettes, exact Persian-only content and rejection of other languages and control fields",()=>{
   assert.equal(tenantSiteThemes.length,3);
-  const a=normalizeTenantSiteContent({...content(),contactPhone:"۰۹۱۲-۱۲۳۴۵۶۷",locales:{fa:localized("نام برند","","",["نصب","نصب","فروش"]),en:en()}});
+  const a=normalizeTenantSiteContent({...content(),contactPhone:"۰۹۱۲-۱۲۳۴۵۶۷",locales:{fa:localized("نام برند","","",["نصب","نصب","فروش"])}});
   assert.deepEqual(a.locales.fa.services,["نصب","فروش"]);
-  assert.deepEqual(a.locales.en.services,["Installation"]);
   assert.equal(a.contactPhone,"09121234567");
-  for(const field of [{businessId:2},{status:"published"},{active:true},{owner_approved_at:"2026-01-01"},{theme:"url(javascript:1)"},{contactPhone:"javascript:1"},{defaultLocale:"de"},{locales:{fa:fa(),en:null,de:en()}},{locales:{fa:null,en:en()}},{locales:{fa:fa(),en:{...en(),services:Array(13).fill("a")}}},{locales:{fa:fa(),en:{...en(),name:"x"}}},{locales:{fa:fa(),en:{...en(),description:"a".repeat(1501)}}}]){
+  for(const field of [{businessId:2},{status:"published"},{active:true},{owner_approved_at:"2026-01-01"},{theme:"url(javascript:1)"},{contactPhone:"javascript:1"},{defaultLocale:"de"},{defaultLocale:"en"},{locales:{fa:fa(),en:en()}},{locales:{fa:null,en:en()}},{locales:{fa:{...fa(),services:Array(13).fill("a")}}},{locales:{fa:{...fa(),name:"x"}}},{locales:{fa:{...fa(),description:"a".repeat(1501)}}}]){
     assert.equal(normalizeTenantSiteContent({...content(),...field}),null);
+    assert.equal(normalizeTenantSiteDraftInput({...content(),...field}),null);
   }
-  assert.equal(normalizeTenantSiteContent({...content(),defaultLocale:"en",locales:{fa:null,en:en()}}).defaultLocale,"en");
-  assert.equal(tenantSiteView({...content(),locales:{fa:fa(),en:null}},"en"),null);
+  assert.equal(normalizeTenantSiteDraftInput({...content(),locales:{fa:fa(),en:null}}),null);
+  assert.deepEqual(normalizeStoredTenantSiteContent({...content(),locales:{fa:fa(),en:null}}).locales,{fa:fa()});
+  assert.equal(tenantSiteView(content(),"en"),null);
   assert.equal(isTenantSiteReady(defaultSiteContent("نام برند")),false);
   assert.equal(isTenantSiteReady(content()),true);
   assert.equal(tenantSiteView(content(),"fa").dir,"rtl");
-  assert.equal(tenantSiteView(content(),"en").dir,"ltr");
 });
 test("Legacy exact Persian shape reads as Persian only; no fabricated English copy",async()=>{
   const {db,sqlite}=fixture();
@@ -43,22 +43,22 @@ test("Legacy exact Persian shape reads as Persian only; no fabricated English co
   migration(sqlite,"0028_tenant_website_drafts.sql");
   sqlite.prepare("INSERT INTO tenant_website_drafts VALUES(?,?,?)").run(1,JSON.stringify(old),"2026-12-01T10:00:00Z");
   const normalized=normalizeTenantSiteContent(old);
-  assert.deepEqual(normalized,{defaultLocale:"fa",locales:{fa:{name:old.name,headline:old.headline,description:old.description,services:old.services},en:null},theme:"studio",contactPhone:"",catalog:[]});
+  assert.deepEqual(normalized,{defaultLocale:"fa",locales:{fa:{name:old.name,headline:old.headline,description:old.description,services:old.services}},theme:"studio",contactPhone:"",catalog:[]});
   assert.deepEqual((await read(db,1,defaultSiteContent("الف"))).content,normalized);
   assert.equal(sqlite.prepare("SELECT content_json FROM tenant_website_drafts WHERE business_id=1").get().content_json,JSON.stringify(old));
   sqlite.prepare("UPDATE tenant_website_drafts SET content_json='{}' WHERE business_id=1").run();
   await assert.rejects(read(db,1,defaultSiteContent("الف")),/INVALID_STORED_DRAFT/);
 });
-test("Separate bilingual draft records, no booth or payment publication changes",async()=>{
+test("Separate Persian draft records, no booth or payment publication changes",async()=>{
   const {db,sqlite}=fixture();
   const a=defaultSiteContent("غرفه الف"),b=defaultSiteContent("غرفه ب");
   assert.deepEqual(await read(db,1,a),{content:a,updatedAt:null});
   assert.equal(sqlite.prepare("SELECT count(*) n FROM sqlite_master WHERE name='tenant_website_drafts'").get().n,0);
   await saveTenantSiteDraft(db,1,content("Tenant A"));
   assert.deepEqual(await read(db,2,b),{content:b,updatedAt:null});
-  await saveTenantSiteDraft(db,2,{...content("Tenant B"),defaultLocale:"en",theme:"dark"});
-  assert.equal((await read(db,1,a)).content.locales.en.name,"Tenant A EN");
-  assert.equal((await read(db,2,b)).content.locales.en.name,"Tenant B EN");
+  await saveTenantSiteDraft(db,2,{...content("Tenant B"),theme:"dark"});
+  assert.equal((await read(db,1,a)).content.locales.fa.name,"Tenant A FA");
+  assert.equal((await read(db,2,b)).content.locales.fa.name,"Tenant B FA");
   assert.deepEqual(sqlite.prepare("SELECT name,status FROM businesses WHERE id IN (1,2) ORDER BY id").all().map(row=>[row.name,row.status]),[["A","draft"],["B","published"]]);
 });
 test("Draft migration and deletion scope one tenant only",async()=>{
@@ -70,7 +70,7 @@ test("Draft migration and deletion scope one tenant only",async()=>{
   assert.ok((await read(db,2,defaultSiteContent("دوم"))).updatedAt);
 });
 const deps={normalize:normalizeTenantSiteContent,isReady:isTenantSiteReady,view:tenantSiteView};
-const input={featureFlag:"enabled",protocol:"https:",hostname:"khonenama.ir",slug:"tenant-a",locale:"en",now:new Date("2026-12-27T09:00:00Z")};
+const input={featureFlag:"enabled",protocol:"https:",hostname:"khonenama.ir",slug:"tenant-a",locale:"fa",now:new Date("2026-12-27T09:00:00Z")};
 const resolve=(db,changes={})=>resolveTenantSitePublication(db,{...input,...changes},deps);
 function grant(sqlite,id,slug,snapshot,owner="2026-12-01T00:00:00Z",operator="2026-12-02T00:00:00Z",expires="2027-01-01T00:00:00Z",revoked=null){
   sqlite.prepare("INSERT INTO tenant_website_publications VALUES(?,?,?,?,?,?,?)").run(id,slug,JSON.stringify(snapshot),owner,operator,expires,revoked);
@@ -78,7 +78,7 @@ function grant(sqlite,id,slug,snapshot,owner="2026-12-01T00:00:00Z",operator="20
 test("Pilot is disabled even if a draft or entitlement exists; empty migration provisions nothing",async()=>{
   const {db,sqlite}=fixture();
   const noQuery={prepare(){throw Error("MUST_NOT_QUERY");}};
-  for(const change of [{featureFlag:undefined},{featureFlag:"true"},{protocol:"http:"},{hostname:"other.example"},{slug:"tenant-a' OR 1=1"},{locale:"de"}]){
+  for(const change of [{featureFlag:undefined},{featureFlag:"true"},{protocol:"http:"},{hostname:"other.example"},{slug:"tenant-a' OR 1=1"},{locale:"de"},{locale:"en"}]){
     assert.equal(await resolve(noQuery,change),null);
   }
   await saveTenantPresence(db,1,"website");await saveTenantSiteDraft(db,1,content());
@@ -96,22 +96,22 @@ test("Approved snapshot contains only its own business and language; later draft
   grant(sqlite,1,"tenant-a",content("Approved A"));grant(sqlite,2,"tenant-b",content("Approved B"));
   await saveTenantSiteDraft(db,1,content("Private revised A"));await saveTenantSiteDraft(db,2,content("Private revised B"));
   const a=await resolve(db),b=await resolve(db,{slug:"tenant-b",locale:"fa"});
-  assert.equal(a.localized.name,"Approved A EN");assert.equal(b.localized.name,"Approved B FA");
-  assert.equal(a.dir,"ltr");assert.equal(b.dir,"rtl");
+  assert.equal(a.localized.name,"Approved A FA");assert.equal(b.localized.name,"Approved B FA");
+  assert.equal(a.dir,"rtl");assert.equal(b.dir,"rtl");
   const htmlA=renderTenantSiteHtml(a,"tenant-a"),htmlB=renderTenantSiteHtml(b,"tenant-b");
-  assert.match(htmlA,/<html lang="en" dir="ltr">/);assert.match(htmlB,/<html lang="fa" dir="rtl">/);
-  assert.match(htmlA,/Approved A EN/);assert.doesNotMatch(htmlA,/Approved B|Private revised|خدمات فارسی/);
+  assert.match(htmlA,/<html lang="fa" dir="rtl">/);assert.match(htmlB,/<html lang="fa" dir="rtl">/);
+  assert.match(htmlA,/Approved A FA/);assert.doesNotMatch(htmlA,/Approved B|Private revised|English services/);
   assert.match(htmlB,/Approved B FA/);assert.doesNotMatch(htmlB,/Approved A|Private revised|English services/);
-  assert.match(htmlA,/href="\/sites\/tenant-a\/fa"/);assert.match(htmlB,/href="\/sites\/tenant-b\/en"/);
+  assert.doesNotMatch(htmlA,/hreflang|\/sites\/tenant-a\/en/);assert.doesNotMatch(htmlB,/hreflang|\/sites\/tenant-b\/en/);
   assert.match(htmlA,/meta name="robots" content="noindex,nofollow"/);
 });
 test("Expiry, explicit opt-in, approval time, revocation, business suspension and unsupported locale fail closed",async()=>{
   const {db,sqlite}=fixture();migration(sqlite,"0029_tenant_website_publications.sql");
   await saveTenantPresence(db,1,"website");await saveTenantPresence(db,2,"both");await saveTenantPresence(db,3,"website");await saveTenantPresence(db,4,"website");
-  grant(sqlite,1,"tenant-a",{...content(),locales:{fa:fa(),en:null}});
+  grant(sqlite,1,"tenant-a",content());
   grant(sqlite,2,"tenant-b",content(),"2026-12-01T00:00:00Z","2026-12-02T00:00:00Z","2026-12-26T00:00:00Z");
   grant(sqlite,3,"tenant-c",content());grant(sqlite,4,"tenant-d",content());
-  assert.equal(await resolve(db),null);
+  assert.equal(await resolve(db,{locale:"en"}),null);
   assert.ok(await resolve(db,{locale:"fa"}));
   assert.equal(await resolve(db,{slug:"tenant-b"}),null);
   assert.equal(await resolve(db,{slug:"tenant-c"}),null);
@@ -130,8 +130,8 @@ test("Expiry, explicit opt-in, approval time, revocation, business suspension an
 test("Standalone document escapes tenant-authored HTML and has no tracking, forms or unsafe URLs",()=>{
   const base=content();
   const payload="<script>alert(1)</script><img src=x onerror=alert(1)> & \"quote\"";
-  const c=normalizeTenantSiteContent({...base,locales:{fa:fa(),en:localized(payload,payload,payload,[payload])}});
-  const html=renderTenantSiteHtml(tenantSiteView(c,"en"),"tenant-a");
+  const c=normalizeTenantSiteContent({...base,locales:{fa:localized(payload,payload,payload,[payload])}});
+  const html=renderTenantSiteHtml(tenantSiteView(c,"fa"),"tenant-a");
   assert.doesNotMatch(html,/<script|<img |<form|<iframe|javascript:|googletagmanager|google-analytics/);
   assert.match(html,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.match(html,/&quot;quote&quot;/);assert.match(html,/href="tel:09121234567"/);
@@ -150,11 +150,11 @@ test("Private APIs scope ownership; pilot path is fail-closed and not in sitemap
   assert.match(route,/stampTenantCatalog\(requested,previous.content,new Date\(\).toISOString\(\)\)/);
   const editor=readFile("../components/TenantSiteDraftEditor.tsx");
   assert.match(editor,/سایت هنوز منتشر نشده است/);
-  assert.match(editor,/زبان پیش‌نمایش/);
-  assert.match(editor,/متن آن زبان هنگام ذخیره از پیش‌نویس حذف/);
+  assert.doesNotMatch(editor,/زبان پیش‌نمایش|زبان سایت|انگلیسی|toggleLanguage/);
+  assert.doesNotMatch(readFile("../components/TenantSiteCatalogEditor.tsx"),/انگلیسی|English|toggleLanguage/);
   assert.doesNotMatch(editor,/\/api\/billing|\/api\/businesses\/.*\/quote/);
-  const pilot=readFile("../app/sites/[slug]/[locale]/route.ts");
-  assert.match(pilot,/tenantSitePilotResponse/);
+  const pilot=readFile("../app/sites/[slug]/fa/route.ts");
+  assert.match(pilot,/tenantSitePilotResponse/);assert.throws(()=>readFile("../app/sites/[slug]/[locale]/route.ts"));assert.throws(()=>readFile("../app/sites/[slug]/en/route.ts"));
   const responseHandler=readFile("../lib/server/tenant-site-pilot-page.ts");
   assert.match(responseHandler,/TENANT_WEBSITE_PUBLIC_RENDERING/);
   assert.match(responseHandler,/private, no-store/);
@@ -230,7 +230,7 @@ test("Two-tenant dry-run approval to renderer fixture: no access until owner and
   assert.equal(await resolve(db,{slug:"tenant-b"}),null);
   provisionFixture(decisionB.candidate);
   assert.equal(await resolve(db,{featureFlag:undefined}),null);
-  assert.equal((await resolve(db)).localized.name,"Approved Tenant A EN");
+  assert.equal((await resolve(db)).localized.name,"Approved Tenant A FA");
   assert.equal((await resolve(db,{slug:"tenant-b",locale:"fa"})).localized.name,"Approved Tenant B FA");
   await saveTenantSiteDraft(db,1,content("Unapproved revised A"));
   await saveTenantSiteDraft(db,2,content("Unapproved revised B"));
@@ -257,11 +257,11 @@ test("End-to-end pilot response handler returns 404 before provisioning, on expi
   const get=(slug,locale,when="2026-12-27T09:00:00Z",flag="enabled",host="khonenama.ir")=>tenantSitePilotResponse(new Request("https://"+host+"/sites/"+slug+"/"+locale),{slug,locale},{DB:db,TENANT_WEBSITE_PUBLIC_RENDERING:flag},handlerDeps,new Date(when));
   const assertUnavailable=async response=>{
     assert.equal(response.status,404);
-    assert.equal(await response.text(),"Not found");
+    assert.equal(await response.text(),"یافت نشد");
     assert.match(response.headers.get("Cache-Control"),/no-store/);
     assert.equal(response.headers.get("X-Robots-Tag"),"noindex, nofollow");
   };
-  await assertUnavailable(await get("tenant-a","en"));
+  await assertUnavailable(await get("tenant-a","fa"));
   await assertUnavailable(await get("tenant-b","fa"));
   const op={authenticated:true,canReview:true};
   const created=["2026-12-26T08:00:00.000Z","2026-12-26T09:00:00.000Z"];
@@ -275,24 +275,25 @@ test("End-to-end pilot response handler returns 404 before provisioning, on expi
     // Test-only fixture, not a production approval write.
     const c=approved.candidate;insert.run(c.businessId,c.slug,c.snapshotJson,c.ownerApprovedAt,c.operatorApprovedAt,c.expiresAt,c.revokedAt);
   }
-  await assertUnavailable(await get("tenant-a","en","2026-12-27T09:00:00Z","disabled"));
-  await assertUnavailable(await get("tenant-a","en","2026-12-27T09:00:00Z","enabled","example.com"));
-  const a=await get("tenant-a","en"),b=await get("tenant-b","fa");
+  await assertUnavailable(await get("tenant-a","fa","2026-12-27T09:00:00Z","disabled"));
+  await assertUnavailable(await get("tenant-a","fa","2026-12-27T09:00:00Z","enabled","example.com"));
+  await assertUnavailable(await get("tenant-a","en"));await assertUnavailable(await get("tenant-b","en"));
+  const a=await get("tenant-a","fa"),b=await get("tenant-b","fa");
   assert.equal(a.status,200);assert.equal(b.status,200);
-  assert.equal(a.headers.get("Content-Language"),"en");assert.equal(b.headers.get("Content-Language"),"fa");
+  assert.equal(a.headers.get("Content-Language"),"fa");assert.equal(b.headers.get("Content-Language"),"fa");
   assert.match(a.headers.get("Cache-Control"),/no-store/);
   const aHtml=await a.text(),bHtml=await b.text();
-  assert.match(aHtml,/<html lang="en" dir="ltr">/);assert.match(bHtml,/<html lang="fa" dir="rtl">/);
-  assert.match(aHtml,/Approved Tenant A EN/);assert.doesNotMatch(aHtml,/Approved Tenant B/);
+  assert.match(aHtml,/<html lang="fa" dir="rtl">/);assert.match(bHtml,/<html lang="fa" dir="rtl">/);
+  assert.match(aHtml,/Approved Tenant A FA/);assert.doesNotMatch(aHtml,/Approved Tenant B/);
   assert.match(bHtml,/Approved Tenant B FA/);assert.doesNotMatch(bHtml,/Approved Tenant A/);
   await assertUnavailable(await get("tenant-b","fa","2026-12-28T00:00:00Z"));
   sqlite.prepare("UPDATE tenant_website_publications SET revoked_at=? WHERE business_id=1").run("2026-12-27T09:05:00Z");
-  await assertUnavailable(await get("tenant-a","en","2026-12-27T09:06:00Z"));
-  assert.equal((await get("tenant-b","en","2026-12-27T09:06:00Z")).status,200);
+  await assertUnavailable(await get("tenant-a","fa","2026-12-27T09:06:00Z"));
+  assert.equal((await get("tenant-b","fa","2026-12-27T09:06:00Z")).status,200);
 });
 
-const catalogInput=(title="Curtain model",amount="۱۲۵۰۰۰")=>({id:"model-one",kind:"product",locales:{fa:{title:"مدل پرده",description:"نمونه",unit:"هر متر"},en:{title,description:"Sample",unit:"per metre"}},price:{mode:"fixed",amount,currency:"TOMAN"}});
-const quoteItem=()=>({id:"quote-one",kind:"service",locales:{fa:{title:"نصب پرده",description:"",unit:""},en:null},price:{mode:"quote",amount:null,currency:null}});
+const catalogInput=(title="مدل پرده",amount="۱۲۵۰۰۰")=>({id:"model-one",kind:"product",locales:{fa:{title,description:"نمونه",unit:"هر متر"}},price:{mode:"fixed",amount,currency:"TOMAN"}});
+const quoteItem=()=>({id:"quote-one",kind:"service",locales:{fa:{title:"نصب پرده",description:"",unit:""}},price:{mode:"quote",amount:null,currency:null}});
 test("Catalog draft accepts explicit Toman or quote only; rejects malformed prices, units, currencies and client dates",()=>{
   const base=content();
   const valid=normalizeTenantSiteDraftInput({...base,catalog:[catalogInput(),quoteItem()]});
@@ -310,13 +311,13 @@ test("Catalog draft accepts explicit Toman or quote only; rejects malformed pric
     {...item,price:{mode:"fixed",amount:"0.1",currency:"TOMAN"}},
     {...item,price:{mode:"fixed",amount:100,currency:"TOMAN"}},
     {...item,price:{mode:"quote",amount:"100",currency:"TOMAN"}},
-    {...item,locales:{...item.locales,en:{...item.locales.en,unit:""}}},
+    {...item,locales:{fa:{...item.locales.fa,unit:""}}},
     {...item,id:"../../another"},
     {...item,mediaId:"someone-elses-media"},
   ])assert.equal(normalizeTenantSiteDraftInput({...base,catalog:[forged]}),null);
   assert.equal(normalizeTenantSiteDraftInput({...base,catalog:[item,item]}),null);
   assert.equal(normalizeTenantSiteDraftInput({...base,catalog:Array.from({length:MAX_TENANT_CATALOG_ITEMS+1},(_,i)=>({...item,id:"catalog-"+i}))}),null);
-  assert.equal(normalizeTenantSiteDraftInput({...base,locales:{fa:fa(),en:null},catalog:[item]}),null);
+  assert.equal(normalizeTenantSiteDraftInput({...base,locales:{fa:fa(),en:en()},catalog:[item]}),null);
   const {catalog,...legacy}=base;
   assert.equal(normalizeTenantSiteDraftInput(legacy),null);
   assert.deepEqual(normalizeStoredTenantSiteContent(legacy).catalog,[]);
@@ -331,7 +332,7 @@ test("Server records price and content dates separately; unchanged price, title 
   assert.equal(normalizeStoredTenantSiteContent({...first,catalog:[{...first.catalog[0],priceUpdatedAt:"malformed"}]}),null);
   const unchanged=stampTenantCatalog(normalizeTenantSiteDraftInput(tenantSiteDraftInput(first)),first,secondTime);
   assert.deepEqual(unchanged,first);
-  const renamed=normalizeTenantSiteDraftInput({...content(),catalog:[{...catalogInput("Different title"),locales:{...catalogInput().locales,en:{...catalogInput().locales.en,title:"Different title"}}},quoteItem()]});
+  const renamed=normalizeTenantSiteDraftInput({...content(),catalog:[{...catalogInput("Different title"),locales:{fa:{...catalogInput().locales.fa,title:"Different title"}}},quoteItem()]});
   const second=stampTenantCatalog(renamed,first,secondTime);
   assert.equal(second.catalog[0].updatedAt,secondTime);assert.equal(second.catalog[0].priceUpdatedAt,firstTime);
   assert.equal(second.catalog[1].updatedAt,firstTime);
@@ -342,8 +343,8 @@ test("Server records price and content dates separately; unchanged price, title 
   const quote=stampTenantCatalog(asQuote,third,"2026-12-28T10:00:00.000Z");
   assert.equal(quote.catalog[0].price.mode,"quote");assert.equal(quote.catalog[0].priceUpdatedAt,"2026-12-28T10:00:00.000Z");
   const faView=tenantSiteView(third,"fa"),enView=tenantSiteView(third,"en");
-  assert.match(faView.catalog[0].priceLabel,/تومان/);assert.match(enView.catalog[0].priceLabel,/135,000 Toman \/ per metre/);
-  assert.equal(faView.catalog[1].priceLabel,"استعلام قیمت");assert.equal(enView.catalog.length,1);
+  assert.match(faView.catalog[0].priceLabel,/تومان/);assert.equal(enView,null);
+  assert.equal(faView.catalog[1].priceLabel,"استعلام قیمت");assert.equal(faView.catalog.length,2);
 });
 test("Catalog stored inside each website draft; approved snapshot keeps exact prior price and date, never another tenant's entries",async()=>{
   const {db,sqlite}=fixture();migration(sqlite,"0029_tenant_website_publications.sql");
@@ -352,8 +353,8 @@ test("Catalog stored inside each website draft; approved snapshot keeps exact pr
   const initialA=stampTenantCatalog(normalizeTenantSiteDraftInput({...content("Site A"),catalog:[catalogInput("Tenant A Product","125000")]}),content(),t1);
   const initialB=stampTenantCatalog(normalizeTenantSiteDraftInput({...content("Site B"),catalog:[catalogInput("Tenant B Product","175000")]}),content(),t1);
   await saveTenantSiteDraft(db,1,initialA);await saveTenantSiteDraft(db,2,initialB);
-  assert.equal((await read(db,1,content())).content.catalog[0].locales.en.title,"Tenant A Product");
-  assert.equal((await read(db,2,content())).content.catalog[0].locales.en.title,"Tenant B Product");
+  assert.equal((await read(db,1,content())).content.catalog[0].locales.fa.title,"Tenant A Product");
+  assert.equal((await read(db,2,content())).content.catalog[0].locales.fa.title,"Tenant B Product");
   grant(sqlite,1,"tenant-a",initialA);grant(sqlite,2,"tenant-b",initialB);
   const newer=stampTenantCatalog(normalizeTenantSiteDraftInput({...content("Site A"),catalog:[catalogInput("Tenant A Product","999000")]}),initialA,t2);
   await saveTenantSiteDraft(db,1,newer);
@@ -361,8 +362,8 @@ test("Catalog stored inside each website draft; approved snapshot keeps exact pr
   const a=await resolve(db),b=await resolve(db,{slug:"tenant-b"});
   assert.equal(a.catalog[0].priceUpdatedAt,t1);assert.equal(b.catalog[0].priceUpdatedAt,t1);
   const aHtml=renderTenantSiteHtml(a,"tenant-a"),bHtml=renderTenantSiteHtml(b,"tenant-b");
-  assert.match(aHtml,/125,000 Toman/);assert.match(aHtml,/datetime="2026-12-26T08:00:00.000Z"/);
-  assert.doesNotMatch(aHtml,/999,000|Tenant B Product|175,000/);
-  assert.match(bHtml,/175,000 Toman/);assert.doesNotMatch(bHtml,/Tenant A Product|125,000|999,000/);
+  assert.match(aHtml,/۱۲۵٬۰۰۰ تومان/);assert.match(aHtml,/datetime="2026-12-26T08:00:00.000Z"/);
+  assert.doesNotMatch(aHtml,/۹۹۹٬۰۰۰|Tenant B Product|۱۷۵٬۰۰۰/);
+  assert.match(bHtml,/۱۷۵٬۰۰۰ تومان/);assert.doesNotMatch(bHtml,/Tenant A Product|۱۲۵٬۰۰۰|۹۹۹٬۰۰۰/);
   assert.deepEqual(sqlite.prepare("SELECT name,status FROM businesses WHERE id IN (1,2) ORDER BY id").all().map(row=>[row.name,row.status]),[["A","draft"],["B","published"]]);
 });

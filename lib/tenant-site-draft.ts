@@ -4,7 +4,7 @@ export const tenantSiteThemes = [
   { id: "dark", label: "تیره و لوکس", colors: { background: "#1c2226", ink: "#f6f1e7", accent: "#e5bd80", panel: "#2b343a" } },
 ] as const;
 export type TenantSiteTheme = typeof tenantSiteThemes[number]["id"];
-export const tenantSiteLocales = ["fa", "en"] as const;
+export const tenantSiteLocales = ["fa"] as const;
 export type TenantSiteLocale = typeof tenantSiteLocales[number];
 export type TenantSiteLocaleContent = { name: string; headline: string; description: string; services: string[] };
 export const MAX_TENANT_CATALOG_ITEMS=16;
@@ -12,17 +12,17 @@ export const tenantCatalogCurrencies=["TOMAN"] as const;
 export type TenantCatalogCurrency=typeof tenantCatalogCurrencies[number];
 export type TenantCatalogPrice={mode:"quote";amount:null;currency:null}|{mode:"fixed";amount:string;currency:TenantCatalogCurrency};
 export type TenantCatalogLocale={title:string;description:string;unit:string};
-export type TenantCatalogItem={id:string;kind:"product"|"service";locales:Record<TenantSiteLocale,TenantCatalogLocale|null>;price:TenantCatalogPrice;updatedAt:string|null;priceUpdatedAt:string|null};
-export type TenantSiteContent = { defaultLocale: TenantSiteLocale; locales: Record<TenantSiteLocale, TenantSiteLocaleContent | null>; theme: TenantSiteTheme; contactPhone: string; catalog:TenantCatalogItem[] };
+export type TenantCatalogItem={id:string;kind:"product"|"service";locales:Record<TenantSiteLocale,TenantCatalogLocale>;price:TenantCatalogPrice;updatedAt:string|null;priceUpdatedAt:string|null};
+export type TenantSiteContent = { defaultLocale: TenantSiteLocale; locales: Record<TenantSiteLocale, TenantSiteLocaleContent>; theme: TenantSiteTheme; contactPhone: string; catalog:TenantCatalogItem[] };
 export type TenantSiteDraft = { content: TenantSiteContent; updatedAt: string | null };
 export function isTenantSiteLocale(value: unknown): value is TenantSiteLocale {
-  return value === "fa" || value === "en";
+  return value === "fa";
 }
 export function emptyLocaleContent(name = ""): TenantSiteLocaleContent {
   return { name: name.slice(0,100), headline: "", description: "", services: [] };
 }
 export function defaultSiteContent(name: string): TenantSiteContent {
-  return { defaultLocale: "fa", locales: { fa: emptyLocaleContent(name), en: null }, theme: "warm", contactPhone: "", catalog:[] };
+  return { defaultLocale: "fa", locales: { fa: emptyLocaleContent(name) }, theme: "warm", contactPhone: "", catalog:[] };
 }
 function record(input: unknown): Record<string, unknown> | null {
   return input !== null && typeof input === "object" && !Array.isArray(input) ? input as Record<string, unknown> : null;
@@ -72,14 +72,13 @@ function normalizeCatalog(input:unknown,enabled:TenantSiteContent["locales"],all
        typeof row.id!=="string"||!/^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/.test(row.id)||ids.has(row.id)||
        (row.kind!=="product"&&row.kind!=="service"))return null;
     const price=normalizeCatalogPrice(row.price),localeRow=record(row.locales);
-    if(!price||!localeRow||!exactKeys(localeRow,"en,fa"))return null;
-    const fa=localeRow.fa===null?null:normalizeCatalogLocale(localeRow.fa,price);
-    const en=localeRow.en===null?null:normalizeCatalogLocale(localeRow.en,price);
-    if((localeRow.fa!==null&&!fa)||(localeRow.en!==null&&!en)||(!fa&&!en)||(fa&&!enabled.fa)||(en&&!enabled.en))return null;
+    if(!price||!localeRow||!(exactKeys(localeRow,"fa")||(allowTimestamp&&exactKeys(localeRow,"en,fa")&&localeRow.en===null)))return null;
+    const fa=normalizeCatalogLocale(localeRow.fa,price);
+    if(!fa||!enabled.fa)return null;
     const updatedAt=allowTimestamp?row.updatedAt:null,priceUpdatedAt=allowTimestamp?row.priceUpdatedAt:null;
     if((updatedAt!==null&&!dateIso(updatedAt))||(priceUpdatedAt!==null&&!dateIso(priceUpdatedAt)))return null;
     ids.add(row.id);
-    items.push({id:row.id,kind:row.kind,locales:{fa,en},price,updatedAt,priceUpdatedAt});
+    items.push({id:row.id,kind:row.kind,locales:{fa},price,updatedAt,priceUpdatedAt});
   }
   return items;
 }
@@ -93,20 +92,19 @@ export function normalizeTenantSiteContent(input: unknown, acceptStoredTimestamp
   const theme=tenantSiteThemes.find(theme=>theme.id===row.theme);
   if (!theme) return null;
   // Existing draft JSON from the first prototype is a Persian-only draft.
-  // Read and accept this exact shape, never infer or fabricate its English text.
+  // Read and accept this exact shape, retain its Persian content.
   if (acceptStoredTimestamps && exactKeys(row,"contactPhone,description,headline,name,services,theme")) {
     const fa=normalizeLocale({name:row.name,headline:row.headline,description:row.description,services:row.services});
-    return fa ? {defaultLocale:"fa",locales:{fa,en:null},theme:theme.id,contactPhone,catalog:[]} : null;
+    return fa ? {defaultLocale:"fa",locales:{fa},theme:theme.id,contactPhone,catalog:[]} : null;
   }
   const legacy=acceptStoredTimestamps&&exactKeys(row,"contactPhone,defaultLocale,locales,theme");
   if ((!legacy&&!exactKeys(row,"catalog,contactPhone,defaultLocale,locales,theme")) || !isTenantSiteLocale(row.defaultLocale)) return null;
   const locales=record(row.locales);
-  if (!locales || !exactKeys(locales,"en,fa")) return null;
-  const fa=locales.fa===null ? null : normalizeLocale(locales.fa);
-  const en=locales.en===null ? null : normalizeLocale(locales.en);
-  if ((locales.fa!==null && !fa) || (locales.en!==null && !en) || !(row.defaultLocale==="fa" ? fa : en)) return null;
-  const catalog=legacy?[]:normalizeCatalog(row.catalog,{fa,en},acceptStoredTimestamps);
-  return catalog?{defaultLocale:row.defaultLocale,locales:{fa,en},theme:theme.id,contactPhone,catalog}:null;
+  if (!locales || !(exactKeys(locales,"fa")||(acceptStoredTimestamps&&exactKeys(locales,"en,fa")&&locales.en===null))) return null;
+  const fa=normalizeLocale(locales.fa);
+  if (!fa) return null;
+  const catalog=legacy?[]:normalizeCatalog(row.catalog,{fa},acceptStoredTimestamps);
+  return catalog?{defaultLocale:"fa",locales:{fa},theme:theme.id,contactPhone,catalog}:null;
 }
 // Browser writes cannot assert a last-updated date. Older shapes are read-only to prevent
 // a stale client from silently deleting a catalog introduced by a newer editor.
@@ -125,13 +123,13 @@ export function stampTenantCatalog(next:TenantSiteContent,previous:TenantSiteCon
   if(!dateIso(updatedAt))throw Error("INVALID_SERVER_TIME");
   const old=new Map(previous.catalog.map(item=>[item.id,item]));
   const comparable=({updatedAt:_,priceUpdatedAt:__,...item}:TenantCatalogItem)=>JSON.stringify(item);
-  const pricing=(item:TenantCatalogItem)=>JSON.stringify({price:item.price,units:{fa:item.locales.fa?.unit??null,en:item.locales.en?.unit??null}});
+  const pricing=(item:TenantCatalogItem)=>JSON.stringify({price:item.price,unit:item.locales.fa.unit});
   return {...next,catalog:next.catalog.map(item=>{
     const prior=old.get(item.id);
     return {...item,updatedAt:prior&&dateIso(prior.updatedAt)&&comparable(prior)===comparable(item)?prior.updatedAt:updatedAt,priceUpdatedAt:prior&&dateIso(prior.priceUpdatedAt)&&pricing(prior)===pricing(item)?prior.priceUpdatedAt:updatedAt};
   })};
 }
-// The publication layer requires a complete, explicitly supplied version in every enabled locale.
+// The publication layer requires a complete, explicitly supplied Persian content.
 // A draft may intentionally be incomplete, but it can never be served as a public snapshot.
 export function isTenantSiteReady(content: TenantSiteContent): boolean {
   return tenantSiteLocales.every(locale=>{
@@ -141,21 +139,21 @@ export function isTenantSiteReady(content: TenantSiteContent): boolean {
 }
 export const tenantSiteCopy = {
   fa: { language: "فارسی", introduction: "معرفی", services: "خدمات ما", contact: "تماس با ما", headline: "عنوان سایت شما", description: "متن معرفی کسب‌وکار اینجا نمایش داده می‌شود.", preview: "نمای خصوصی سایت", call: "تماس تلفنی", catalog:"محصولات و خدمات", product:"محصول", service:"خدمت", quote:"استعلام قیمت", priceUnset:"قیمت وارد نشده", updated:"زمان آخرین ثبت قیمت", detailsUpdated:"زمان آخرین ثبت مشخصات" },
-  en: { language: "English", introduction: "About", services: "Our services", contact: "Contact us", headline: "Your website headline", description: "Your business introduction goes here.", preview: "Private website preview", call: "Call us", catalog:"Products and services", product:"Product", service:"Service", quote:"Request a quote", priceUnset:"Price not set", updated:"Price last saved", detailsUpdated:"Details last saved" },
 } as const;
 export function tenantSiteView(content: TenantSiteContent, locale: TenantSiteLocale) {
-  const localized=content.locales[locale];
+  if(locale!=="fa")return null;
+  const localized=content.locales.fa;
   if (!localized) return null;
   const theme=tenantSiteThemes.find(theme=>theme.id===content.theme) || tenantSiteThemes[0];
   const catalog=content.catalog.flatMap(item=>{
     const value=item.locales[locale];
     if(!value)return [];
     const copy=tenantSiteCopy[locale];
-    const currency=locale==="fa"?"تومان":"Toman";
-    const priceLabel=item.price.mode==="quote"?copy.quote:!normalizeCatalogPrice(item.price)||!value.unit.trim()?copy.priceUnset:`${new Intl.NumberFormat(locale==="fa"?"fa-IR":"en-US",{maximumFractionDigits:0}).format(Number(item.price.amount))} ${currency} / ${value.unit}`;
-    const label=(date:string|null)=>date&&dateIso(date)?new Intl.DateTimeFormat(locale==="fa"?"fa-IR":"en-US",{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).format(new Date(date))+" UTC":null;
+    const currency="تومان";
+    const priceLabel=item.price.mode==="quote"?copy.quote:!normalizeCatalogPrice(item.price)||!value.unit.trim()?copy.priceUnset:`${new Intl.NumberFormat("fa-IR",{maximumFractionDigits:0}).format(Number(item.price.amount))} ${currency} / ${value.unit}`;
+    const label=(date:string|null)=>date&&dateIso(date)?new Intl.DateTimeFormat("fa-IR",{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).format(new Date(date))+" UTC":null;
     return [{...value,id:item.id,kindLabel:copy[item.kind],priceLabel,updatedAt:item.updatedAt,updatedLabel:label(item.updatedAt),priceUpdatedAt:item.priceUpdatedAt,priceUpdatedLabel:label(item.priceUpdatedAt)}];
   });
-  return { locale, dir: locale==="fa" ? "rtl" as const : "ltr" as const, localized, colors:theme.colors, contactPhone:content.contactPhone, copy:tenantSiteCopy[locale], catalog, available:tenantSiteLocales.filter(language=>Boolean(content.locales[language])) };
+  return { locale, dir: "rtl" as const, localized, colors:theme.colors, contactPhone:content.contactPhone, copy:tenantSiteCopy[locale], catalog };
 }
 export type TenantSiteView = NonNullable<ReturnType<typeof tenantSiteView>>;

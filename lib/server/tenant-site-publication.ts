@@ -18,7 +18,7 @@ export async function resolveTenantSitePublication(db:any,input:TenantPilotInput
   const {featureFlag,protocol,hostname,slug,locale,now}=input;
   if(featureFlag!=="enabled" || protocol!=="https:" || hostname!=="khonenama.ir" || !db ||
     typeof slug!=="string" || !/^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$/.test(slug) ||
-    (locale!=="fa" && locale!=="en") || !Number.isFinite(now.getTime()))return null;
+    locale!=="fa" || !Number.isFinite(now.getTime()))return null;
   let row:any;
   const instant=now.toISOString();
   try {
