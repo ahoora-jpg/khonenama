@@ -304,3 +304,7 @@
   .search-page .result-card { transition:none; }
   .search-page .result-card:hover { transform:none; }
 }
+
+/* Keep the open drawer fixed to the viewport, above home content. */
+.site-header-wrap:has(.site-menu-root[open]) { z-index: 100; }
+.site-header-wrap:has(.site-menu-root[open]) .premium-header { transform: none; }
