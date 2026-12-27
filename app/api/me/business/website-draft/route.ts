@@ -1,6 +1,6 @@
 import { getOwnedBusiness } from "@/lib/server/business-media";
 import { readTenantPresence } from "@/lib/server/tenant-presence";
-import { defaultSiteContent, normalizeTenantSiteContent } from "@/lib/tenant-site-draft";
+import { defaultSiteContent, normalizeStoredTenantSiteContent, normalizeTenantSiteDraftInput, stampTenantCatalog } from "@/lib/tenant-site-draft";
 import { readTenantSiteDraft, saveTenantSiteDraft } from "@/lib/server/tenant-site-draft";
 const headers = { "Cache-Control":"private, no-store" };
 function reply(body: unknown, status=200) { return Response.json(body,{status,headers}); }
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   const businessId=Number(owned.business.id);
   if ((await readTenantPresence(owned.db,businessId)).mode === "booth") return reply({ok:false,error:"WEBSITE_NOT_REQUESTED"},403);
   try {
-    const draft=await readTenantSiteDraft(owned.db,businessId,defaultSiteContent(owned.business.name),normalizeTenantSiteContent);
+    const draft=await readTenantSiteDraft(owned.db,businessId,defaultSiteContent(owned.business.name),normalizeStoredTenantSiteContent);
     return reply({ok:true,draft});
   } catch {
     return reply({ok:false,error:"LOAD_FAILED"},500);
@@ -32,12 +32,14 @@ export async function PUT(request: Request) {
       const {done,value}=await reader.read();
       if(done) break;
       length+=value.byteLength;
-      if(length>32768){await reader.cancel();return reply({ok:false,error:"TOO_LARGE"},413);}
+      if(length>64000){await reader.cancel();return reply({ok:false,error:"TOO_LARGE"},413);}
       input+=decoder.decode(value,{stream:true});
     }
     input+=decoder.decode();
-    const content=normalizeTenantSiteContent(JSON.parse(input));
-    if(!content) return reply({ok:false,error:"INVALID_CONTENT"},400);
+    const requested=normalizeTenantSiteDraftInput(JSON.parse(input));
+    if(!requested) return reply({ok:false,error:"INVALID_CONTENT"},400);
+    const previous=await readTenantSiteDraft(owned.db,businessId,defaultSiteContent(owned.business.name),normalizeStoredTenantSiteContent);
+    const content=stampTenantCatalog(requested,previous.content,new Date().toISOString());
     const draft=await saveTenantSiteDraft(owned.db,businessId,content);
     return reply({ok:true,draft});
   } catch(error) {

@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { emptyLocaleContent, normalizeTenantSiteContent, tenantSiteThemes, tenantSiteLocales, tenantSiteCopy, type TenantSiteContent, type TenantSiteLocale, type TenantSiteLocaleContent } from "@/lib/tenant-site-draft";
+import { emptyLocaleContent, normalizeTenantSiteContent, normalizeTenantSiteDraftInput, tenantSiteDraftInput, tenantSiteThemes, tenantSiteLocales, tenantSiteCopy, type TenantSiteContent, type TenantSiteLocale, type TenantSiteLocaleContent } from "@/lib/tenant-site-draft";
 import TenantSiteDraftView from "@/components/TenantSiteDraftView";
+import TenantSiteCatalogEditor from "@/components/TenantSiteCatalogEditor";
 export default function TenantSiteDraftEditor() {
   const [form,setForm]=useState<TenantSiteContent|null>(null);
   const [serviceText,setServiceText]=useState<Record<TenantSiteLocale,string>>({fa:"",en:""});
@@ -30,21 +31,21 @@ export default function TenantSiteDraftEditor() {
     // Explicit deletion applies only to the private draft when the owner saves.
     // The independently approved public snapshot, if any, is untouched.
     if(!enabled)setServiceText(current=>({...current,[locale]:""}));
-    setForm(current=>current?{...current,defaultLocale:!enabled&&current.defaultLocale===locale?other:current.defaultLocale,locales:{...current.locales,[locale]:enabled?emptyLocaleContent():null}}:current);
+    setForm(current=>current?{...current,defaultLocale:!enabled&&current.defaultLocale===locale?other:current.defaultLocale,locales:{...current.locales,[locale]:enabled?emptyLocaleContent():null},catalog:enabled?current.catalog:current.catalog.map(item=>({...item,locales:{...item.locales,[locale]:null}})).filter(item=>item.locales.fa||item.locales.en)}:current);
   }
   const lines=(locale:TenantSiteLocale)=>serviceText[locale].split("\n").map(line=>line.trim()).filter(Boolean);
   const content=form?{...form,locales:{fa:form.locales.fa?{...form.locales.fa,services:lines("fa")}:null,en:form.locales.en?{...form.locales.en,services:lines("en")}:null}}:null;
-  const valid=normalizeTenantSiteContent(content);
+  const valid=content?normalizeTenantSiteDraftInput(tenantSiteDraftInput(content)):null;
   async function save(){
     if(!valid)return;
     setBusy(true);setMessage("");
     try{
-      const response=await fetch("/api/me/business/website-draft",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(valid)});
+      const response=await fetch("/api/me/business/website-draft",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(tenantSiteDraftInput(valid))});
       const result=await response.json();
       const saved=normalizeTenantSiteContent(result?.draft?.content);
       if(!response.ok||!result.ok||!saved)throw Error("SAVE_FAILED");
       setForm(saved);setServiceText({fa:saved.locales.fa?.services.join("\n")||"",en:saved.locales.en?.services.join("\n")||""});setMessage("پیش‌نویس خصوصی ذخیره شد؛ سایت هنوز منتشر نشده است.");
-    }catch{setMessage("ذخیره انجام نشد. نام، تعداد خدمات و شماره تماس را بررسی کنید.");}
+    }catch{setMessage("ذخیره انجام نشد. نام، خدمات، محصولات، قیمت‌ها و شماره تماس را بررسی کنید.");}
     finally{setBusy(false);}
   }
   return <section className="dashboard-panel glass-panel">
@@ -55,7 +56,7 @@ export default function TenantSiteDraftEditor() {
       <fieldset disabled={busy}>
         <legend>زبان سایت</legend>
         {tenantSiteLocales.map(locale=><label key={locale} className="form-row"><span><input type="checkbox" checked={Boolean(form.locales[locale])} disabled={Boolean(form.locales[locale])&&!form.locales[locale==="fa"?"en":"fa"]} onChange={event=>toggleLanguage(locale,event.target.checked)}/> {tenantSiteCopy[locale].language}</span></label>)}
-        <small>اگر تیک یک زبان را بردارید، متن آن زبان هنگام ذخیره از پیش‌نویس حذف می‌شود. دست‌کم یک زبان را نگه دارید.</small>
+        <small>اگر تیک یک زبان را بردارید، متن آن زبان هنگام ذخیره از پیش‌نویس حذف می‌شود؛ موارد محصول یا خدمت بدون زبان باقی‌مانده نیز حذف می‌شوند. دست‌کم یک زبان را نگه دارید.</small>
         <label className="form-row"><span>زبان آغاز سایت</span><select value={form.defaultLocale} onChange={e=>update("defaultLocale",e.target.value as TenantSiteLocale)}>{tenantSiteLocales.filter(locale=>form.locales[locale]).map(locale=><option key={locale} value={locale}>{tenantSiteCopy[locale].language}</option>)}</select></label>
       </fieldset>
       {tenantSiteLocales.map(locale=>{
@@ -70,11 +71,12 @@ export default function TenantSiteDraftEditor() {
           <label className="form-row"><span>خدمات (هر خدمت یک خط، حداکثر ۱۲ مورد)</span><textarea lang={locale} dir={dir} rows={5} value={serviceText[locale]} maxLength={1212} onChange={e=>setServiceText(current=>({...current,[locale]:e.target.value}))}/></label>
         </fieldset>;
       })}
+      <TenantSiteCatalogEditor items={form.catalog} site={form} onChange={items=>update("catalog",items)} disabled={busy}/>
       <fieldset disabled={busy}>
         <legend>ظاهر و تماس مشترک</legend>
         <label className="form-row"><span>شماره تماس برای نمایش عمومی بعد از انتشار (اختیاری)</span><input dir="ltr" inputMode="tel" value={form.contactPhone} maxLength={25} onChange={e=>update("contactPhone",e.target.value)}/></label>
         <label className="form-row"><span>سبک ظاهر</span><select value={form.theme} onChange={e=>update("theme",e.target.value as TenantSiteContent["theme"])}>{tenantSiteThemes.map(theme=><option value={theme.id} key={theme.id}>{theme.label}</option>)}</select></label>
-        {!valid&&<p role="status">نام برند هر زبان باید دست‌کم دو حرف باشد؛ تعداد خدمات و شماره تماس را بررسی کنید.</p>}
+        {!valid&&<p role="status">نام برند هر زبان باید دست‌کم دو حرف باشد؛ نام و واحد قیمت محصولات، تعداد خدمات و شماره تماس را بررسی کنید.</p>}
         <button type="button" className="pill-button dark" disabled={busy||!valid} onClick={()=>void save()}>{busy?"در حال ذخیره…":"ذخیره پیش‌نویس سایت"}</button>
       </fieldset>
       <h3>نمای خصوصی سایت</h3>

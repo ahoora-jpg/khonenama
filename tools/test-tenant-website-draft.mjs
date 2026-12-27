@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { defaultSiteContent, emptyLocaleContent, normalizeTenantSiteContent, tenantSiteThemes, isTenantSiteReady, tenantSiteView } from "../lib/tenant-site-draft.ts";
+import { defaultSiteContent, emptyLocaleContent, normalizeTenantSiteContent, normalizeStoredTenantSiteContent, normalizeTenantSiteDraftInput, stampTenantCatalog, tenantSiteDraftInput, MAX_TENANT_CATALOG_ITEMS, tenantSiteThemes, isTenantSiteReady, tenantSiteView } from "../lib/tenant-site-draft.ts";
 import { readTenantSiteDraft, saveTenantSiteDraft } from "../lib/server/tenant-site-draft.ts";
 import { saveTenantPresence } from "../lib/server/tenant-presence.ts";
 import { resolveTenantSitePublication } from "../lib/server/tenant-site-publication.ts";
@@ -15,11 +15,11 @@ function fixture() {
   const db={prepare(sql){return {bind(...args){return {first:async()=>sqlite.prepare(sql).get(...args),all:async()=>({results:sqlite.prepare(sql).all(...args)}),run:async()=>sqlite.prepare(sql).run(...args)};},run:async()=>sqlite.prepare(sql).run()};}};
   return {db,sqlite};
 }
-const read=(db,id,fallback)=>readTenantSiteDraft(db,id,fallback,normalizeTenantSiteContent);
+const read=(db,id,fallback)=>readTenantSiteDraft(db,id,fallback,normalizeStoredTenantSiteContent);
 const localized=(name,headline,description,services=[])=>({name,headline,description,services});
 const fa=(name="کسب‌وکار الف")=>localized(name,"خدمات فارسی","معرفی فارسی",["نصب"]);
 const en=(name="Business A")=>localized(name,"English services","English introduction",["Installation"]);
-const content=(name="Business A")=>({defaultLocale:"fa",locales:{fa:fa(name+" FA"),en:en(name+" EN")},theme:"warm",contactPhone:"09121234567"});
+const content=(name="Business A")=>({defaultLocale:"fa",locales:{fa:fa(name+" FA"),en:en(name+" EN")},theme:"warm",contactPhone:"09121234567",catalog:[]});
 const migration=(sqlite,name)=>sqlite.exec(readFileSync(new URL("../db/migrations/"+name,import.meta.url),"utf8"));
 test("Three fixed palettes and exact bilingual content; no false fallback or control fields",()=>{
   assert.equal(tenantSiteThemes.length,3);
@@ -43,7 +43,7 @@ test("Legacy exact Persian shape reads as Persian only; no fabricated English co
   migration(sqlite,"0028_tenant_website_drafts.sql");
   sqlite.prepare("INSERT INTO tenant_website_drafts VALUES(?,?,?)").run(1,JSON.stringify(old),"2026-12-01T10:00:00Z");
   const normalized=normalizeTenantSiteContent(old);
-  assert.deepEqual(normalized,{defaultLocale:"fa",locales:{fa:{name:old.name,headline:old.headline,description:old.description,services:old.services},en:null},theme:"studio",contactPhone:""});
+  assert.deepEqual(normalized,{defaultLocale:"fa",locales:{fa:{name:old.name,headline:old.headline,description:old.description,services:old.services},en:null},theme:"studio",contactPhone:"",catalog:[]});
   assert.deepEqual((await read(db,1,defaultSiteContent("الف"))).content,normalized);
   assert.equal(sqlite.prepare("SELECT content_json FROM tenant_website_drafts WHERE business_id=1").get().content_json,JSON.stringify(old));
   sqlite.prepare("UPDATE tenant_website_drafts SET content_json='{}' WHERE business_id=1").run();
@@ -145,7 +145,9 @@ test("Private APIs scope ownership; pilot path is fail-closed and not in sitemap
   assert.match(route,/businessId=Number\(owned\.business\.id\)/);
   assert.match(route,/saveTenantSiteDraft\(owned\.db,businessId,content\)/);
   assert.match(route,/private, no-store/);
-  assert.match(route,/length>32768/);
+  assert.match(route,/length>64000/);
+  assert.match(route,/normalizeTenantSiteDraftInput\(JSON.parse\(input\)\)/);
+  assert.match(route,/stampTenantCatalog\(requested,previous.content,new Date\(\).toISOString\(\)\)/);
   const editor=readFile("../components/TenantSiteDraftEditor.tsx");
   assert.match(editor,/سایت هنوز منتشر نشده است/);
   assert.match(editor,/زبان پیش‌نمایش/);
@@ -287,4 +289,80 @@ test("End-to-end pilot response handler returns 404 before provisioning, on expi
   sqlite.prepare("UPDATE tenant_website_publications SET revoked_at=? WHERE business_id=1").run("2026-12-27T09:05:00Z");
   await assertUnavailable(await get("tenant-a","en","2026-12-27T09:06:00Z"));
   assert.equal((await get("tenant-b","en","2026-12-27T09:06:00Z")).status,200);
+});
+
+const catalogInput=(title="Curtain model",amount="۱۲۵۰۰۰")=>({id:"model-one",kind:"product",locales:{fa:{title:"مدل پرده",description:"نمونه",unit:"هر متر"},en:{title,description:"Sample",unit:"per metre"}},price:{mode:"fixed",amount,currency:"TOMAN"}});
+const quoteItem=()=>({id:"quote-one",kind:"service",locales:{fa:{title:"نصب پرده",description:"",unit:""},en:null},price:{mode:"quote",amount:null,currency:null}});
+test("Catalog draft accepts explicit Toman or quote only; rejects malformed prices, units, currencies and client dates",()=>{
+  const base=content();
+  const valid=normalizeTenantSiteDraftInput({...base,catalog:[catalogInput(),quoteItem()]});
+  assert.equal(valid.catalog[0].price.amount,"125000");assert.equal(valid.catalog[1].price.mode,"quote");
+  assert.equal(valid.catalog[0].priceUpdatedAt,null);assert.equal(valid.catalog[0].updatedAt,null);
+  assert.equal(normalizeStoredTenantSiteContent(valid),null);
+  const item=catalogInput();
+  for(const forged of [
+    {...item,updatedAt:"2026-12-01T00:00:00.000Z"},
+    {...item,priceUpdatedAt:"2026-12-01T00:00:00.000Z"},
+    {...item,price:{mode:"fixed",amount:"125000",currency:"IRR"}},
+    {...item,price:{mode:"fixed",amount:"125000",currency:"USD"}},
+    {...item,price:{mode:"fixed",amount:"",currency:"TOMAN"}},
+    {...item,price:{mode:"fixed",amount:"-1",currency:"TOMAN"}},
+    {...item,price:{mode:"fixed",amount:"0.1",currency:"TOMAN"}},
+    {...item,price:{mode:"fixed",amount:100,currency:"TOMAN"}},
+    {...item,price:{mode:"quote",amount:"100",currency:"TOMAN"}},
+    {...item,locales:{...item.locales,en:{...item.locales.en,unit:""}}},
+    {...item,id:"../../another"},
+    {...item,mediaId:"someone-elses-media"},
+  ])assert.equal(normalizeTenantSiteDraftInput({...base,catalog:[forged]}),null);
+  assert.equal(normalizeTenantSiteDraftInput({...base,catalog:[item,item]}),null);
+  assert.equal(normalizeTenantSiteDraftInput({...base,catalog:Array.from({length:MAX_TENANT_CATALOG_ITEMS+1},(_,i)=>({...item,id:"catalog-"+i}))}),null);
+  assert.equal(normalizeTenantSiteDraftInput({...base,locales:{fa:fa(),en:null},catalog:[item]}),null);
+  const {catalog,...legacy}=base;
+  assert.equal(normalizeTenantSiteDraftInput(legacy),null);
+  assert.deepEqual(normalizeStoredTenantSiteContent(legacy).catalog,[]);
+});
+test("Server records price and content dates separately; unchanged price, title edits, and quote conversion behave accurately",()=>{
+  const firstTime="2026-12-25T10:00:00.000Z",secondTime="2026-12-26T10:00:00.000Z",thirdTime="2026-12-27T10:00:00.000Z";
+  const request=normalizeTenantSiteDraftInput({...content(),catalog:[catalogInput(),quoteItem()]});
+  const first=stampTenantCatalog(request,content(),firstTime);
+  assert.equal(first.catalog[0].priceUpdatedAt,firstTime);assert.equal(first.catalog[0].updatedAt,firstTime);
+  assert.equal(first.catalog[1].priceUpdatedAt,firstTime);
+  assert.ok(normalizeStoredTenantSiteContent(first));assert.equal(isTenantSiteReady(first),true);
+  assert.equal(normalizeStoredTenantSiteContent({...first,catalog:[{...first.catalog[0],priceUpdatedAt:"malformed"}]}),null);
+  const unchanged=stampTenantCatalog(normalizeTenantSiteDraftInput(tenantSiteDraftInput(first)),first,secondTime);
+  assert.deepEqual(unchanged,first);
+  const renamed=normalizeTenantSiteDraftInput({...content(),catalog:[{...catalogInput("Different title"),locales:{...catalogInput().locales,en:{...catalogInput().locales.en,title:"Different title"}}},quoteItem()]});
+  const second=stampTenantCatalog(renamed,first,secondTime);
+  assert.equal(second.catalog[0].updatedAt,secondTime);assert.equal(second.catalog[0].priceUpdatedAt,firstTime);
+  assert.equal(second.catalog[1].updatedAt,firstTime);
+  const changed=normalizeTenantSiteDraftInput({...content(),catalog:[catalogInput("Different title","۱۳۵۰۰۰"),quoteItem()]});
+  const third=stampTenantCatalog(changed,second,thirdTime);
+  assert.equal(third.catalog[0].price.amount,"135000");assert.equal(third.catalog[0].priceUpdatedAt,thirdTime);
+  const asQuote=normalizeTenantSiteDraftInput({...tenantSiteDraftInput(third),catalog:[{...tenantSiteDraftInput(third).catalog[0],price:{mode:"quote",amount:null,currency:null}},quoteItem()]});
+  const quote=stampTenantCatalog(asQuote,third,"2026-12-28T10:00:00.000Z");
+  assert.equal(quote.catalog[0].price.mode,"quote");assert.equal(quote.catalog[0].priceUpdatedAt,"2026-12-28T10:00:00.000Z");
+  const faView=tenantSiteView(third,"fa"),enView=tenantSiteView(third,"en");
+  assert.match(faView.catalog[0].priceLabel,/تومان/);assert.match(enView.catalog[0].priceLabel,/135,000 Toman \/ per metre/);
+  assert.equal(faView.catalog[1].priceLabel,"استعلام قیمت");assert.equal(enView.catalog.length,1);
+});
+test("Catalog stored inside each website draft; approved snapshot keeps exact prior price and date, never another tenant's entries",async()=>{
+  const {db,sqlite}=fixture();migration(sqlite,"0029_tenant_website_publications.sql");
+  await saveTenantPresence(db,1,"website");await saveTenantPresence(db,2,"both");
+  const t1="2026-12-26T08:00:00.000Z",t2="2026-12-27T08:00:00.000Z";
+  const initialA=stampTenantCatalog(normalizeTenantSiteDraftInput({...content("Site A"),catalog:[catalogInput("Tenant A Product","125000")]}),content(),t1);
+  const initialB=stampTenantCatalog(normalizeTenantSiteDraftInput({...content("Site B"),catalog:[catalogInput("Tenant B Product","175000")]}),content(),t1);
+  await saveTenantSiteDraft(db,1,initialA);await saveTenantSiteDraft(db,2,initialB);
+  assert.equal((await read(db,1,content())).content.catalog[0].locales.en.title,"Tenant A Product");
+  assert.equal((await read(db,2,content())).content.catalog[0].locales.en.title,"Tenant B Product");
+  grant(sqlite,1,"tenant-a",initialA);grant(sqlite,2,"tenant-b",initialB);
+  const newer=stampTenantCatalog(normalizeTenantSiteDraftInput({...content("Site A"),catalog:[catalogInput("Tenant A Product","999000")]}),initialA,t2);
+  await saveTenantSiteDraft(db,1,newer);
+  assert.equal((await read(db,2,content())).content.catalog[0].price.amount,"175000");
+  const a=await resolve(db),b=await resolve(db,{slug:"tenant-b"});
+  assert.equal(a.catalog[0].priceUpdatedAt,t1);assert.equal(b.catalog[0].priceUpdatedAt,t1);
+  const aHtml=renderTenantSiteHtml(a,"tenant-a"),bHtml=renderTenantSiteHtml(b,"tenant-b");
+  assert.match(aHtml,/125,000 Toman/);assert.match(aHtml,/datetime="2026-12-26T08:00:00.000Z"/);
+  assert.doesNotMatch(aHtml,/999,000|Tenant B Product|175,000/);
+  assert.match(bHtml,/175,000 Toman/);assert.doesNotMatch(bHtml,/Tenant A Product|125,000|999,000/);
+  assert.deepEqual(sqlite.prepare("SELECT name,status FROM businesses WHERE id IN (1,2) ORDER BY id").all().map(row=>[row.name,row.status]),[["A","draft"],["B","published"]]);
 });
