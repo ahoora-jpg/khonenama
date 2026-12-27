@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { tenantPresenceOptions, type TenantPresenceSelection, type TenantPresence } from "@/lib/tenant-presence";
 import TenantPresencePicker from "@/components/TenantPresencePicker";
+import TenantSiteDraftEditor from "@/components/TenantSiteDraftEditor";
 
 export default function BusinessPresenceRequest() {
   const [saved, setSaved] = useState<TenantPresenceSelection | null>(null);
@@ -36,5 +37,6 @@ export default function BusinessPresenceRequest() {
     <button type="button" className="pill-button dark" disabled={!saved || busy || (saved.mode === mode && Boolean(saved.updatedAt))} onClick={() => void save()}>{busy ? "در حال ثبت…" : "ثبت انتخاب"}</button>
     {saved && <p>انتخاب ثبت‌شده: <strong>{tenantPresenceOptions.find(option => option.code === saved.mode)?.label}</strong>{saved.mode !== "booth" && "؛ درخواست در انتظار بررسی، سایت هنوز فعال نشده است."}</p>}
     {message && <p role="status">{message}</p>}
+    {saved && saved.mode !== "booth" && <TenantSiteDraftEditor />}
   </section>;
 }
