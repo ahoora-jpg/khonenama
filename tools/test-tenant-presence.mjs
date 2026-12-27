@@ -92,6 +92,8 @@ test("Subscription explanation is contextual and distinguishes planned capabilit
  const picker=readFileSync(new URL("../components/TenantPresencePicker.tsx",import.meta.url),"utf8");
  assert.match(picker,/wantsWebsite && <div>/);
  assert.match(picker,/مغازه‌ات را به اینترنت بیاور/);
+ assert.match(picker,/با سایت اشتراکی، سایت اینترنتی خودت را داری/);
+ assert.doesNotMatch(picker,/ویترین/);
  assert.match(picker,/کارهای فنی و نگهداری با ماست/);
  assert.match(picker,/واتساپ، اینستاگرام و کارت ویزیت/);
  assert.match(picker,/این امکانات قرار است در سرویس ارائه شوند/);

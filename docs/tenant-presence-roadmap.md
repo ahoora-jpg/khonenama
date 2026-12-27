@@ -23,3 +23,5 @@ An opted-in business can prepare the name, headline, introduction, up to 12 serv
 User approved two primary choices and requested the subscription explanation only after the website option is selected. Explain branding, mobile layout, services/gallery/prices/contact, domain choice and independent SEO with an explicit planned-feature caveat. Never represent a managed subscription as source-code ownership or guarantee search ranking. Nothing is to be deployed until a later specific approval.
 
 Approved copy direction: nontechnical Persian for tradespeople; describe a familiar 24-hour storefront, photos/models, updating prices on phone, direct inquiries, sharing link via WhatsApp/Instagram/business card, colors and managed maintenance. No SEO jargon, no unsupported claim of active services, no specific trade-only copy. Show this explanation only when subscription site is selected.
+
+Owner correction: use the familiar term سایت اینترنتی, not ویترین. Exact copy: «با سایت اشتراکی، سایت اینترنتی خودت را داری. حتی وقتی مغازه بسته است، مشتری می‌تواند وارد سایتت شود و محصولات، قیمت‌ها و نمونه‌کارهایت را ببیند.»
