@@ -34,7 +34,8 @@ function button(label:string){return [...document.querySelectorAll("button")].fi
    for(const mode of ["موبایل","دسکتاپ"]){
     button(mode).click();await wait();
     const iframe=frame(),doc=iframe.contentDocument!,width=doc.documentElement.clientWidth,scroll=doc.documentElement.scrollWidth;
-    check(mode==="موبایل"?width<=360&&width>=320:width>=890,option.id+" viewport "+width);
+    const expected=mode==="موبایل"?360:900;
+    check(iframe.clientWidth===expected&&width<=expected&&width>=expected-25,option.id+" viewport "+width+" outer "+iframe.clientWidth);
     check(scroll<=width+3,option.id+" "+mode+" overflow "+scroll+"/"+width);
     check(doc.documentElement.lang==="fa"&&doc.documentElement.dir==="rtl",option.id+" rtl");
     check(document.querySelectorAll('article button[aria-pressed="true"]').length===1,option.id+" selected");
