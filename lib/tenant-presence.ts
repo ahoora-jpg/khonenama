@@ -1,7 +1,7 @@
 export const tenantPresenceOptions = [
-  { code: "booth", label: "فقط غرفه", description: "حضور در فهرست خونه‌نما و استفاده از امکانات غرفه طبق طرح فعلی." },
-  { code: "website", label: "فقط سایت اختصاصی", description: "درخواست وب‌سایت مستقل با برند کسب‌وکار، بدون الزام به حضور در فهرست غرفه‌ها." },
-  { code: "both", label: "غرفه و سایت اختصاصی", description: "درخواست وب‌سایت مستقل در کنار حضور در فهرست و جذب مشتری خونه‌نما." },
+  { code: "booth", label: "غرفه رایگان", description: "در خونه‌نما دیده شوید؛ خدمات، نمونه‌کار و راه تماس خود را معرفی کنید." },
+  { code: "website", label: "سایت اشتراکی", description: "وب‌سایت مستقل با نام و ظاهر کسب‌وکارتان، با اشتراک جداگانه." },
+  { code: "both", label: "غرفه رایگان و سایت اشتراکی", description: "سایت مستقل در کنار معرفی و جذب مشتری از خونه‌نما." },
 ] as const;
 export type TenantPresence = typeof tenantPresenceOptions[number]["code"];
 export function isTenantPresence(value: unknown): value is TenantPresence {

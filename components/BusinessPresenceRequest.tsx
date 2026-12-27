@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { tenantPresenceOptions, type TenantPresenceSelection, type TenantPresence } from "@/lib/tenant-presence";
+import TenantPresencePicker from "@/components/TenantPresencePicker";
 
 export default function BusinessPresenceRequest() {
   const [saved, setSaved] = useState<TenantPresenceSelection | null>(null);
@@ -29,17 +30,10 @@ export default function BusinessPresenceRequest() {
   }
   return <section className="dashboard-panel glass-panel">
     <span className="section-kicker">انتخاب نوع حضور</span>
-    <h2>غرفه یا وب‌سایت اختصاصی</h2>
-    <p>شما انتخاب می‌کنید. وب‌سایت مستقل خدمات جداگانه با تعرفه بالاتر خواهد داشت؛ تعرفه و شرایط پیش از خرید اعلام می‌شود.</p>
-    <p>ثبت درخواست رایگان و بدون تعهد خرید است؛ هیچ مبلغی دریافت نمی‌شود و غرفه، اشتراک و نمایش فعلی شما تغییر نمی‌کند.</p>
-    <fieldset disabled={!saved || busy}>
-      <legend>کدام خدمت را می‌خواهید؟</legend>
-      {tenantPresenceOptions.map(option => <label key={option.code} className="form-row">
-        <span><input type="radio" name="tenant-presence" checked={mode === option.code} onChange={() => setMode(option.code)} /> {option.label}</span>
-        <small>{option.description}</small>
-      </label>)}
-      <button type="button" className="pill-button dark" disabled={!saved || busy || (saved.mode === mode && Boolean(saved.updatedAt))} onClick={() => void save()}>{busy ? "در حال ثبت…" : "ثبت انتخاب"}</button>
-    </fieldset>
+    <h2>غرفه رایگان یا سایت اشتراکی؟</h2>
+    <p>انتخاب با شماست. ثبت درخواست بدون تعهد خرید است؛ هیچ مبلغی دریافت نمی‌شود.</p>
+    <TenantPresencePicker mode={mode} onChange={setMode} name="tenant-presence" disabled={!saved || busy} existing />
+    <button type="button" className="pill-button dark" disabled={!saved || busy || (saved.mode === mode && Boolean(saved.updatedAt))} onClick={() => void save()}>{busy ? "در حال ثبت…" : "ثبت انتخاب"}</button>
     {saved && <p>انتخاب ثبت‌شده: <strong>{tenantPresenceOptions.find(option => option.code === saved.mode)?.label}</strong>{saved.mode !== "booth" && "؛ درخواست در انتظار بررسی، سایت هنوز فعال نشده است."}</p>}
     {message && <p role="status">{message}</p>}
   </section>;

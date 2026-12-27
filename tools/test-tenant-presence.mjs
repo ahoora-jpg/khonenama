@@ -75,3 +75,15 @@ test("New applicants can request a website without auto-publishing a booth", () 
   assert.match(wizard,/saved\?\.presenceMode === "website"/);
   assert.match(wizard,/هیچ غرفه‌ای در فهرست عمومی منتشر نشده است/);
 });
+
+test("Registration and dashboard share two simple choices with explicit optional booth", () => {
+  const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
+  const picker=read("../components/TenantPresencePicker.tsx");
+  assert.match(picker,/tenantPresenceOptions\.slice\(0, 2\)/);
+  assert.match(picker,/checked=\{mode === "both"\}/);
+  assert.match(picker,/event\.target\.checked \? "both" : "website"/);
+  assert.match(picker,/بدون تعهد خرید/);
+  assert.match(read("../components/BusinessOnboardingWizard.tsx"),/presenceMode: "booth"/);
+  assert.match(read("../components/BusinessOnboardingWizard.tsx"),/<TenantPresencePicker/);
+  assert.match(read("../components/BusinessPresenceRequest.tsx"),/<TenantPresencePicker/);
+});

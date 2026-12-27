@@ -6,7 +6,8 @@ import { Building2, CheckCircle2, LockKeyhole, MapPin, Phone, Store } from "luci
 import { BUSINESS_CATEGORIES, servicesForCategories } from "@/lib/business-taxonomy";
 import BusinessMediaManager from "@/components/BusinessMediaManager";
 import { createPasswordVerifier } from "@/lib/password-verifier-client";
-import { tenantPresenceOptions, type TenantPresence } from "@/lib/tenant-presence";
+import { type TenantPresence } from "@/lib/tenant-presence";
+import TenantPresencePicker from "@/components/TenantPresencePicker";
 
 type Form = { presenceMode: TenantPresence; phone: string; password: string; businessName: string; city: string; category: string; service: string; businessType: "store" | "company" | "individual"; brandIds: number[]; brandNames: string; brandRelationship: "seller" | "installer" | "representative" };
 type Brand = { id: number; name: string };
@@ -92,7 +93,7 @@ export default function BusinessOnboardingWizard() {
   </section>;
   return <section className="onboarding-shell quick-booth-form">
     <span className="section-kicker">ثبت کسب‌وکار</span><h2>فقط اطلاعات اصلی را وارد کنید.</h2><p>عکس و جزئیات بیشتر را هر زمان خواستید اضافه می‌کنید.</p>
-    <fieldset className="choice-block" disabled={busy}><legend>نوع حضور دلخواه</legend>{tenantPresenceOptions.map(option => <label key={option.code} className="form-row"><span><input type="radio" name="registration-presence" checked={form.presenceMode === option.code} onChange={() => update("presenceMode", option.code)} /> {option.label}</span><small>{option.description}</small></label>)}<p className="field-hint">ثبت درخواست سایت بدون هزینه و تعهد خرید است؛ تعرفه سایت مستقل پس از بررسی اعلام می‌شود.</p></fieldset>
+    <TenantPresencePicker mode={form.presenceMode} onChange={mode => update("presenceMode", mode)} name="registration-presence" disabled={busy} />
     <div className="form-row"><label><span>شماره همراه</span><div className="form-input"><Phone size={17} /><input inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="۰۹..." /></div></label></div>
     <div className="form-row"><label><span>رمز عبور</span><div className="form-input"><LockKeyhole size={17} /><input type="password" autoComplete="new-password" value={form.password} onChange={(e) => update("password", e.target.value)} placeholder="حداقل ۸ کاراکتر" /></div></label></div>
     <div className="form-row"><label><span>نام کسب‌وکار</span><div className="form-input"><Building2 size={17} /><input autoComplete="organization" value={form.businessName} onChange={(e) => update("businessName", e.target.value)} placeholder="مثلاً پرده‌سرای ..." /></div></label></div>
