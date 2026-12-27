@@ -91,7 +91,8 @@ test("Registration and dashboard share two simple choices with explicit optional
 test("Subscription explanation is contextual and distinguishes planned capabilities from checkout",()=>{
  const picker=readFileSync(new URL("../components/TenantPresencePicker.tsx",import.meta.url),"utf8");
  assert.match(picker,/wantsWebsite && <div>/);
- assert.match(picker,/سایت اشتراکی چیست/);
- assert.match(picker,/میزبانی و نگهداری با ماست/);
- assert.match(picker,/این امکانات در برنامه راه‌اندازی سرویس هستند/);
+ assert.match(picker,/مغازه‌ات را به اینترنت بیاور/);
+ assert.match(picker,/کارهای فنی و نگهداری با ماست/);
+ assert.match(picker,/واتساپ، اینستاگرام و کارت ویزیت/);
+ assert.match(picker,/این امکانات قرار است در سرویس ارائه شوند/);
 });
