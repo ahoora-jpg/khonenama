@@ -1,3 +1,4 @@
+import {tenantAddressSlug} from "../tenant-site-address.ts";
 import type { TenantSiteContent, TenantSiteDraft } from "../tenant-site-draft";
 
 type ReviewDependencies = {
@@ -20,7 +21,7 @@ const isTimestamp=(value:unknown):value is string=>typeof value==="string"&&Numb
 const eligible=(scope:ReviewScope)=>Number.isSafeInteger(scope.businessId) && scope.businessId>0 &&
   ["draft","published"].includes(scope.businessStatus) && ["website","both"].includes(scope.requestedMode);
 const ownerMatches=(actor:ReviewActor,scope:ReviewScope)=>actor.authenticated===true && actor.role==="owner" && actor.businessId===scope.businessId;
-const slugValid=(slug:unknown):slug is string=>typeof slug==="string"&&/^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$/.test(slug);
+const slugValid=(slug:unknown):slug is string=>tenantAddressSlug(slug);
 const hash=async(input:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(input))),b=>b.toString(16).padStart(2,"0")).join("");
 async function snapshot(scope:ReviewScope,draft:TenantSiteDraft,deps:ReviewDependencies):Promise<ReviewSnapshot|null>{
   if(!eligible(scope)||!isTimestamp(draft.updatedAt))return null;
@@ -55,7 +56,7 @@ export async function reviewTenantSiteProposal(actor:OperatorActor,scope:ReviewS
   } catch{return null;}
   if(!prepared||prepared.revision!==proposal.revision||prepared.snapshotJson!==proposal.snapshotJson)return null;
   if(decision.kind==="reject")return {kind:"rejected",proposal:{...proposal,status:"rejected",reviewedAt:now.toISOString()}};
-  if(decision.kind!=="approve"||!slugValid(decision.slug)||!isDate(decision.expires)||decision.expires.getTime()<=now.getTime())return null;
+  if(decision.kind!=="approve"||!slugValid(decision.slug)||(JSON.parse(prepared.snapshotJson).addressSlug!==undefined&&JSON.parse(prepared.snapshotJson).addressSlug!==decision.slug)||!isDate(decision.expires)||decision.expires.getTime()<=now.getTime())return null;
   return {kind:"candidate",proposal:{...proposal,status:"approved",reviewedAt:now.toISOString()},candidate:{...prepared,slug:decision.slug,ownerApprovedAt:proposal.ownerApprovedAt,operatorApprovedAt:now.toISOString(),expiresAt:decision.expires.toISOString(),revokedAt:null}};
 }
 export function withdrawTenantSiteProposal(actor:ReviewActor,scope:ReviewScope,proposal:OwnerApprovedProposal|ResolvedReviewProposal,now:Date):ResolvedReviewProposal|null{

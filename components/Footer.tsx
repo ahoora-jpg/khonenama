@@ -32,6 +32,7 @@ const groups = [
       ["پرده برقی و نور طبیعی", "/magazine/smart-curtain-daylight-guide"],
       ["برآورد امکانات خانه هوشمند", "/tools/smart-home-scope"],
       ["برای کسب‌وکارها", "/for-business"],
+      ["راهنمای طراحی سایت اشتراکی", "/for-business/subscription-website"],
       ["راهنمای معرفی آنلاین", "/for-business/online-discovery-guide"],
     ],
   },

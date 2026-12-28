@@ -1,3 +1,4 @@
+import {tenantAddressSlug} from "./tenant-site-address.ts";
 export const tenantSiteEffects=[
  {id:"normal",label:"معمولی و آرام"},
  {id:"glass",label:"شیشه مایع"},
@@ -41,7 +42,7 @@ export type TenantCatalogItem={id:string;kind:"product"|"service";locales:Record
 export const MAX_TENANT_GALLERY_ITEMS=6;
 export type TenantGalleryItem={id:string;alt:string};
 export const tenantMediaId=(id:unknown):id is string=>typeof id==="string"&&/^[a-f0-9]{64}$/.test(id);
-export type TenantSiteContent = { defaultLocale: TenantSiteLocale; locales: Record<TenantSiteLocale, TenantSiteLocaleContent>; theme: TenantSiteTheme; template:TenantSiteTemplate; effect:TenantSiteEffect; contactPhone: string; catalog:TenantCatalogItem[]; gallery:TenantGalleryItem[] };
+export type TenantSiteContent = { addressSlug?:string; defaultLocale: TenantSiteLocale; locales: Record<TenantSiteLocale, TenantSiteLocaleContent>; theme: TenantSiteTheme; template:TenantSiteTemplate; effect:TenantSiteEffect; contactPhone: string; catalog:TenantCatalogItem[]; gallery:TenantGalleryItem[] };
 export type TenantSiteDraft = { content: TenantSiteContent; updatedAt: string | null };
 export function isTenantSiteLocale(value: unknown): value is TenantSiteLocale {
   return value === "fa";
@@ -141,7 +142,8 @@ export function normalizeTenantSiteContent(input: unknown, acceptStoredTimestamp
   const oldGallery=acceptStoredTimestamps&&exactKeys(row,"catalog,contactPhone,defaultLocale,gallery,locales,theme");
   const oldCatalog=acceptStoredTimestamps&&exactKeys(row,"catalog,contactPhone,defaultLocale,locales,theme");
   const oldModern=acceptStoredTimestamps&&exactKeys(row,"catalog,contactPhone,defaultLocale,gallery,locales,template,theme");
-  if ((!legacy&&!oldCatalog&&!oldGallery&&!oldModern&&!exactKeys(row,"catalog,contactPhone,defaultLocale,effect,gallery,locales,template,theme")) || !isTenantSiteLocale(row.defaultLocale)) return null;
+  if ((!legacy&&!oldCatalog&&!oldGallery&&!oldModern&&!exactKeys(row,"catalog,contactPhone,defaultLocale,effect,gallery,locales,template,theme")&&!exactKeys(row,"addressSlug,catalog,contactPhone,defaultLocale,effect,gallery,locales,template,theme")) || !isTenantSiteLocale(row.defaultLocale)) return null;
+  if(row.addressSlug!==undefined && row.addressSlug!=="" && !tenantAddressSlug(row.addressSlug))return null;
   const locales=record(row.locales);
   if (!locales || !(exactKeys(locales,"fa")||(acceptStoredTimestamps&&exactKeys(locales,"en,fa")&&locales.en===null))) return null;
   const fa=normalizeLocale(locales.fa);
@@ -150,7 +152,7 @@ export function normalizeTenantSiteContent(input: unknown, acceptStoredTimestamp
   const gallery=legacy||oldCatalog?[]:normalizeTenantGallery(row.gallery);
   const template=legacy||oldCatalog||oldGallery?"local":tenantSiteTemplates.find(t=>t.id===row.template)?.id;
   const effect=legacy||oldCatalog||oldGallery||oldModern?(tenantSiteTemplates.find(t=>t.id===template)?.effect??"normal"):tenantSiteEffects.find(e=>e.id===row.effect)?.id;
-  return catalog&&gallery&&template&&effect?{defaultLocale:"fa",locales:{fa},theme:theme.id,template,effect,contactPhone,catalog,gallery}:null;
+  return catalog&&gallery&&template&&effect?{...(typeof row.addressSlug==="string"?{addressSlug:row.addressSlug}:{}),defaultLocale:"fa",locales:{fa},theme:theme.id,template,effect,contactPhone,catalog,gallery}:null;
 }
 // Browser writes cannot assert a last-updated date. Older shapes are read-only to prevent
 // a stale client from silently deleting a catalog introduced by a newer editor.

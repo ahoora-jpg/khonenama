@@ -1,3 +1,4 @@
+import {tenantSlugFromHost} from "../tenant-site-address.ts";
 import type { TenantSiteView } from "../tenant-site-draft";
 import type { TenantPilotInput } from "./tenant-site-publication";
 
@@ -20,7 +21,7 @@ type PilotDependencies = {
 export async function tenantSitePilotResponse(request:Request,params:{slug:string;locale:string},settings:PilotSettings,deps:PilotDependencies,now=new Date()):Promise<Response>{
   const {slug,locale}=params;
   const url=new URL(request.url);
-  if(locale!=="fa"||url.pathname!==`/sites/${slug}/fa`)return unavailable();
+  if(locale!=="fa"||!(url.hostname==="khonenama.ir"?url.pathname===`/sites/${slug}/fa`:tenantSlugFromHost(url.hostname)===slug&&url.pathname==="/"))return unavailable();
   try{
     const view=await deps.resolve(settings.DB,{
       featureFlag:settings.TENANT_WEBSITE_PUBLIC_RENDERING,protocol:url.protocol,hostname:url.hostname,slug,locale,now,

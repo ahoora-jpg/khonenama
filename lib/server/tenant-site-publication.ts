@@ -1,3 +1,4 @@
+import {tenantAddressSlug,tenantSlugFromHost} from "../tenant-site-address.ts";
 import { ownsTenantGallery } from "./tenant-site-media.ts";
 import type { TenantSiteContent, TenantSiteLocale, TenantSiteView } from "../tenant-site-draft";
 const noTable=(error:unknown)=>/no such table.*(tenant_website_publications|business_presence_requests|tenant_website_traffic)/i.test(String(error));
@@ -17,8 +18,8 @@ export type TenantPilotInput = {
  */
 export async function resolveTenantSitePublicationScope(db:any,input:TenantPilotInput,deps:PublicationDependencies):Promise<{businessId:number;view:TenantSiteView}|null>{
   const {featureFlag,protocol,hostname,slug,locale,now}=input;
-  if(featureFlag!=="enabled" || protocol!=="https:" || hostname!=="khonenama.ir" || !db ||
-    typeof slug!=="string" || !/^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$/.test(slug) ||
+  if(featureFlag!=="enabled" || protocol!=="https:" || (hostname!=="khonenama.ir"&&tenantSlugFromHost(hostname)!==slug) || !db ||
+    !tenantAddressSlug(slug) ||
     locale!=="fa" || !Number.isFinite(now.getTime()))return null;
   let row:any;
   const instant=now.toISOString();
@@ -41,7 +42,7 @@ export async function resolveTenantSitePublicationScope(db:any,input:TenantPilot
   try {
     const content=deps.normalize(JSON.parse(row.snapshot_json));
     const businessId=Number(row.business_id);
-    if(!content||!deps.isReady(content)||!await ownsTenantGallery(db,businessId,content.gallery))return null;
+    if(!content||(hostname!=="khonenama.ir"&&content.addressSlug!==slug)||!deps.isReady(content)||!await ownsTenantGallery(db,businessId,content.gallery))return null;
     const view=deps.view(content,locale);
     return view?{businessId,view}:null;
   } catch {return null;}

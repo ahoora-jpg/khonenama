@@ -462,9 +462,9 @@ test("Private upload response authenticates before reading bytes, rejects malfor
 
 test("Owner/operator HTTP lifecycle: verified revision, atomic pilot approval, tenant isolation and revoke",async()=>{
  const {db,sqlite}=fixture();sqlite.exec("ALTER TABLE businesses ADD COLUMN slug TEXT; UPDATE businesses SET slug='tenant-a' WHERE id=1; UPDATE businesses SET slug='tenant-b' WHERE id=2;");
- for(const m of ["0027_tenant_presence_requests.sql","0028_tenant_website_drafts.sql","0029_tenant_website_publications.sql","0031_tenant_website_lifecycle.sql"])migration(sqlite,m);
+ for(const m of ["0027_tenant_presence_requests.sql","0028_tenant_website_drafts.sql","0029_tenant_website_publications.sql","0031_tenant_website_lifecycle.sql","0032_tenant_address_reservation.sql"])migration(sqlite,m);
  await saveTenantPresence(db,1,"website");await saveTenantPresence(db,2,"both");
- await saveTenantSiteDraft(db,1,content("Owner A"));await saveTenantSiteDraft(db,2,content("Owner B"));
+ await saveTenantSiteDraft(db,1,{...content("Owner A"),addressSlug:"tenant-a"});await saveTenantSiteDraft(db,2,{...content("Owner B"),addressSlug:"tenant-b"});
  const now=new Date(Date.now()+5000);
  const req=(body)=>new Request("https://khonenama.ir/api/test",body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:undefined);
  const owner=(id,body,flag="fixture")=>ownerLifecycleResponse(req(body),flag,async()=>id?{db,businessId:id}:null,now);
@@ -554,7 +554,55 @@ test("Subscription marketing routes have distinct intent and copy; no tenant rou
  assert.equal(new Set(websiteIndustries.map(i=>i.slug)).size,websiteIndustries.length);
  assert.equal(new Set(websiteIndustries.map(i=>i.title)).size,websiteIndustries.length);
  for(const industry of websiteIndustries){assert.ok(industry.intro.length>100);assert.ok(industry.sections.every(s=>s.body.length>80));assert.equal(industry.faq.length,2);assert.ok(industry.templates.every(id=>tenantSiteTemplates.some(t=>t.id===id)));}
- assert.ok(subscriptionWebsiteFaq.some(i=>i.q.includes("خرید سایت اشتراکی")&&i.a.includes("خیر")));
+ assert.ok(subscriptionWebsiteFaq.some(i=>i.q.includes("سایت اشتراکی")&&i.a.includes("خیر")));
  assert.match(readFileSync(new URL("../app/sitemap.ts",import.meta.url),"utf8"),/websiteIndustries\.map/);
- assert.match(readFileSync(new URL("../components/Header.tsx",import.meta.url),"utf8"),/سایت اشتراکی و قالب‌ها/);
+ assert.match(readFileSync(new URL("../components/Header.tsx",import.meta.url),"utf8"),/راهنمای سایت اشتراکی دکوراسیون/);
+});
+
+test("Customer-selected address, strict subdomain and safe named hyperlink",async()=>{
+ const {tenantAddressSlug,tenantAddressUrl,tenantSlugFromHost,tenantLinkPayload}=await import("../lib/tenant-site-address.ts");
+ assert.equal(tenantAddressUrl("arya"),"https://arya.khonenama.ir");
+ for(const bad of ["a","www","PAYMENT","payment","sms","send","rsend","d42507bf5dd89186132f7fef47c7eb08","-a","a-","a.b","a/b","a".repeat(64),"xn--test","https://x.com","آریا"]){
+  assert.equal(tenantAddressSlug(bad),false);assert.equal(normalizeTenantSiteDraftInput({...content(),addressSlug:bad}),null);
+ }
+ for(const bad of ["a.b.khonenama.ir","arya.khonenama.ir.evil.com","sms.khonenama.ir","khonenama.ir","evil.com"])assert.equal(tenantSlugFromHost(bad),null);
+ assert.equal(tenantSlugFromHost("arya.khonenama.ir"),"arya");
+ const payload=tenantLinkPayload('پرده <آریا> & "خوب"',"arya");
+ assert.equal(payload.text,'پرده <آریا> & "خوب"\nhttps://arya.khonenama.ir');assert.equal(payload.html,'<a href="https://arya.khonenama.ir">پرده &lt;آریا&gt; &amp; &quot;خوب&quot;</a>');
+ assert.equal(tenantLinkPayload("نمونه","javascript:alert(1)"),null);
+ assert.equal(normalizeTenantSiteDraftInput({...content(),addressSlug:"arya"}).addressSlug,"arya");
+});
+test("Owner-approved exact address is reserved atomically; duplicate, foreign host, wrong paths and unapproved requests rejected",async()=>{
+ const {routeTenantSubdomain}=await import("../lib/server/tenant-site-subdomain.ts");
+ const {db,sqlite}=fixture();sqlite.exec("ALTER TABLE businesses ADD COLUMN slug TEXT;");
+ for(const m of ["0027_tenant_presence_requests.sql","0028_tenant_website_drafts.sql","0029_tenant_website_publications.sql","0031_tenant_website_lifecycle.sql","0032_tenant_address_reservation.sql"])migration(sqlite,m);
+ await saveTenantPresence(db,1,"website");await saveTenantPresence(db,2,"both");
+ await saveTenantSiteDraft(db,1,{...content("A"),addressSlug:"arya"});await saveTenantSiteDraft(db,2,{...content("B"),addressSlug:"arya"});
+ const time=new Date(),req=(body)=>new Request("https://khonenama.ir/api/test",body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:undefined);
+ const owner=(id,body)=>ownerLifecycleResponse(req(body),"fixture",async()=>id?{db,businessId:id}:null,time);
+ const op=(body)=>operatorLifecycleResponse(req(body),"fixture",db,true,time);
+ const a=await (await owner(1)).json(),b=await (await owner(2)).json();
+ const submission=(d)=>({action:"submit",confirmed:true,revision:d.revision});
+ const [one,two]=await Promise.all([owner(1,submission(a)),owner(2,submission(b))]);
+ assert.deepEqual([one.status,two.status].sort(),[200,409]);
+ const winner=one.status===200?1:2,loser=winner===1?2:1,revision=winner===1?a.revision:b.revision;
+ const env={DB:db,TENANT_WEBSITE_WORKFLOW:"fixture",TENANT_WEBSITE_PUBLIC_RENDERING:"enabled"};
+ const get=(url,e=env)=>routeTenantSubdomain(new Request(url),e);
+ assert.equal((await get("https://arya.khonenama.ir/")).status,404);
+ assert.equal((await op({action:"approve",businessId:winner,revision})).status,200);
+ assert.equal((await get("https://arya.khonenama.ir/",{DB:db})).status,404);
+ assert.equal((await get("https://arya.khonenama.ir/admin")).status,404);
+ assert.equal((await get("https://arya.other.khonenama.ir/")).status,404);
+ assert.equal((await get("http://arya.khonenama.ir/")).status,404);
+ assert.equal(await get("https://sms.khonenama.ir/"),null);
+ assert.equal(await get("https://payment.khonenama.ir/"),null);
+ const page=await get("https://arya.khonenama.ir/");
+ assert.equal(page.status,200);assert.equal(page.headers.get("x-robots-tag"),"noindex, nofollow");
+ assert.match(await page.text(),new RegExp(winner===1?"A FA":"B FA"));
+ assert.equal((await owner(loser,submission(winner===1?b:a))).status,409);
+ await saveTenantSiteDraft(db,winner,{...content("Changed"),addressSlug:"other-name"});
+ const change=await (await owner(winner)).json();
+ assert.equal((await owner(winner,submission(change))).status,409);
+ assert.equal((await owner(winner,{action:"revoke"})).status,200);
+ assert.equal((await get("https://arya.khonenama.ir/")).status,404);
 });

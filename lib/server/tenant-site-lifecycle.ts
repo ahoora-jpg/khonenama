@@ -1,3 +1,4 @@
+import {tenantAddressSlug} from "../tenant-site-address.ts";
 import { defaultSiteContent, normalizeStoredTenantSiteContent,isTenantSiteReady } from "../tenant-site-draft.ts";
 import { readTenantSiteDraft } from "./tenant-site-draft.ts";
 import { readTenantPresence } from "./tenant-presence.ts";
@@ -36,15 +37,17 @@ export async function ownerLifecycleResponse(request:Request,flag:unknown,resolv
     const {db,businessId:id}=owner,ctx=await context(db,id);if(!ctx)return reply({ok:false,error:"UNAVAILABLE"},403);
     const actor={authenticated:true,role:"owner" as const,businessId:id};
     const draft=await readTenantSiteDraft(db,id,defaultSiteContent(ctx.row.name),deps.normalize);
-    const ready=await prepareTenantSiteReview(actor,ctx.scope,draft,deps);
+    const selected=draft.content.addressSlug;
+    const ready=tenantAddressSlug(selected)?await prepareTenantSiteReview(actor,ctx.scope,draft,deps):null;
     if(request.method==="GET")return reply({ok:true,revision:ready?.revision??null,review:await current(db,id),entitlement:await entitlement(db,id,now)});
     const body=await readBody(request);if(!body||typeof body.action!=="string")return reply({ok:false,error:"INVALID_REQUEST"},400);
     if(body.action==="submit"){
       if(Object.keys(body).sort().join(",")!=="action,confirmed,revision"||!await ownsTenantGallery(db,id,draft.content.gallery))return reply({ok:false,error:"INVALID_CONTENT"},400);
+      if(!tenantAddressSlug(selected))return reply({ok:false,error:"ADDRESS_REQUIRED"},400);
       const proposal=await confirmTenantSiteOwner(actor,ctx.scope,draft,body,now,deps);
       if(!proposal)return reply({ok:false,error:"STALE_REVISION"},409);
-      const result=await db.prepare("INSERT INTO tenant_website_reviews(business_id,revision,snapshot_json,draft_updated_at,owner_approved_at,status) SELECT ?,?,?,?,?, 'pending' WHERE EXISTS(SELECT 1 FROM tenant_website_drafts WHERE business_id=? AND updated_at=?) ON CONFLICT(business_id) DO UPDATE SET revision=excluded.revision,snapshot_json=excluded.snapshot_json,draft_updated_at=excluded.draft_updated_at,owner_approved_at=excluded.owner_approved_at,status='pending',reviewed_at=NULL,starts_at=NULL,expires_at=NULL,slug=NULL WHERE tenant_website_reviews.status!='pending'").bind(id,proposal.revision,proposal.snapshotJson,proposal.draftUpdatedAt,proposal.ownerApprovedAt,id,proposal.draftUpdatedAt).run();
-      if(!changed(result))return reply({ok:false,error:"PENDING_OR_STALE"},409);
+      const result=await db.prepare("INSERT INTO tenant_website_reviews(business_id,revision,snapshot_json,draft_updated_at,owner_approved_at,status,slug) SELECT ?,?,?,?,?, 'pending',? WHERE EXISTS(SELECT 1 FROM tenant_website_drafts WHERE business_id=? AND updated_at=?) AND NOT EXISTS(SELECT 1 FROM tenant_website_reviews WHERE slug=? AND business_id!=? AND status='pending') AND NOT EXISTS(SELECT 1 FROM tenant_website_publications WHERE (slug=? AND business_id!=?) OR (business_id=? AND slug!=?)) ON CONFLICT(business_id) DO UPDATE SET revision=excluded.revision,snapshot_json=excluded.snapshot_json,draft_updated_at=excluded.draft_updated_at,owner_approved_at=excluded.owner_approved_at,status='pending',reviewed_at=NULL,starts_at=NULL,expires_at=NULL,slug=excluded.slug WHERE tenant_website_reviews.status!='pending'").bind(id,proposal.revision,proposal.snapshotJson,proposal.draftUpdatedAt,proposal.ownerApprovedAt,selected,id,proposal.draftUpdatedAt,selected,id,selected,id,id,selected).run();
+      if(!changed(result))return reply({ok:false,error:"ADDRESS_UNAVAILABLE_OR_STALE"},409);
     }else if(body.action==="withdraw"&&Object.keys(body).sort().join(",")==="action,revision"){
       if(!changed(await db.prepare("UPDATE tenant_website_reviews SET status='withdrawn',reviewed_at=? WHERE business_id=? AND revision=? AND status='pending'").bind(now.toISOString(),id,body.revision).run()))return reply({ok:false,error:"STALE"},409);
     }else if(body.action==="revoke"&&Object.keys(body).join(",")==="action"){
@@ -67,7 +70,8 @@ export async function operatorLifecycleResponse(request:Request,flag:unknown,db:
     const r=await db.prepare("SELECT * FROM tenant_website_reviews WHERE business_id=? AND status='pending'").bind(id).first();
     if(!r)return reply({ok:false,error:"STALE"},409);
     const proposal:OwnerApprovedProposal={businessId:id,revision:r.revision,snapshotJson:r.snapshot_json,draftUpdatedAt:r.draft_updated_at,ownerApprovedAt:r.owner_approved_at,status:"pending"};
-    const slug=/^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$/.test(ctx.row.slug||"")?ctx.row.slug:"site-"+id;
+    const slug=r.slug;
+    if(body.action==="approve"&&(!tenantAddressSlug(slug)||JSON.parse(r.snapshot_json).addressSlug!==slug))return reply({ok:false,error:"INVALID_ADDRESS"},409);
     const expires=new Date(now.getTime()+7*86400000);
     const decision=await reviewTenantSiteProposal({authenticated:true,canReview:true},ctx.scope,proposal,{kind:body.action,revision:body.revision,slug,expires},now,deps);
     if(!decision)return reply({ok:false,error:"STALE"},409);

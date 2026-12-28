@@ -41,7 +41,7 @@ export async function PUT(request: Request) {
     if(!requested) return reply({ok:false,error:"INVALID_CONTENT"},400);
     if(!await ownsTenantGallery(owned.db,businessId,requested.gallery))return reply({ok:false,error:"INVALID_GALLERY"},400);
     const previous=await readTenantSiteDraft(owned.db,businessId,defaultSiteContent(owned.business.name),normalizeStoredTenantSiteContent);
-    if(JSON.stringify(previous.content.gallery)!==JSON.stringify(requested.gallery)){
+    if(JSON.stringify(previous.content.gallery)!==JSON.stringify(requested.gallery)||(previous.content.addressSlug??"")!==(requested.addressSlug??"")){
       const member=await owned.db.prepare("SELECT 1 AS allowed FROM business_members WHERE user_id=? AND business_id=? AND status=\x27active\x27 AND role=\x27owner\x27 LIMIT 1").bind(owned.session.user_id,businessId).first();
       if(!member?.allowed)return reply({ok:false,error:"OWNER_REQUIRED"},403);
     }

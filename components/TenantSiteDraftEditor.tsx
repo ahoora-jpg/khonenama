@@ -1,4 +1,5 @@
 "use client";
+import {tenantAddressUrl,tenantLinkPayload} from "@/lib/tenant-site-address";
 import { useEffect, useState } from "react";
 import { normalizeTenantSiteContent, normalizeTenantSiteDraftInput, tenantSiteDraftInput, tenantSiteThemes,tenantSiteEffects, type TenantSiteContent, type TenantSiteLocaleContent } from "@/lib/tenant-site-draft";
 import TenantSiteDraftView from "@/components/TenantSiteDraftView";
@@ -28,6 +29,20 @@ export default function TenantSiteDraftEditor() {
   const lines=serviceText.split("\n").map(line=>line.trim()).filter(Boolean);
   const content=form?{...form,locales:{fa:{...form.locales.fa,services:lines}}}:null;
   const valid=content?normalizeTenantSiteDraftInput(tenantSiteDraftInput(content)):null;
+  const address=tenantAddressUrl(form?.addressSlug);
+  async function copyAddress(named:boolean){
+    if(!address||!form)return;
+    const payload=tenantLinkPayload(form.locales.fa.name,form.addressSlug);
+    try{
+      if(named&&payload){
+        if(typeof ClipboardItem!=="undefined"&&navigator.clipboard?.write){
+          try{await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([payload.html],{type:"text/html"}),"text/plain":new Blob([payload.text],{type:"text/plain"})})]);setMessage("نام و پیوند پیشنهادی کپی شد؛ هنوز فعال نیست. در پیام‌رسان متنی ممکن است آدرس نیز نمایش داده شود.");return;}catch{/* fallback */}
+        }
+        await navigator.clipboard.writeText(payload.text);
+      }else await navigator.clipboard.writeText(address);
+      setMessage("نشانی پیشنهادی کپی شد؛ هنوز فعال نیست.");
+    }catch{setMessage("کپی خودکار ممکن نیست؛ نشانی نمایش‌داده‌شده را دستی کپی کنید.");}
+  }
   async function save(){
     if(!valid)return;
     setBusy(true);setMessage("");
@@ -51,6 +66,8 @@ export default function TenantSiteDraftEditor() {
           <label className="form-row"><span>عنوان اصلی</span><input lang="fa" dir="rtl" value={form.locales.fa.headline} maxLength={120} onChange={e=>updateLocale("headline",e.target.value)}/></label>
           <label className="form-row"><span>معرفی</span><textarea lang="fa" dir="rtl" rows={5} value={form.locales.fa.description} maxLength={1500} onChange={e=>updateLocale("description",e.target.value)}/></label>
           <label className="form-row"><span>خدمات (هر خدمت یک خط، حداکثر ۱۲ مورد)</span><textarea lang="fa" dir="rtl" rows={5} value={serviceText} maxLength={1212} onChange={e=>setServiceText(e.target.value)}/></label>
+          <label className="form-row"><span>نشانی اختصاصی پیشنهادی (حروف کوچک لاتین، عدد و خط تیره)</span><input dir="ltr" autoComplete="off" maxLength={63} placeholder="arya" value={form.addressSlug??""} onChange={e=>update("addressSlug",e.target.value.toLowerCase())}/></label>
+          {address?<><p>نشانی پیشنهادی، هنوز فعال نیست: <bdi dir="ltr" style={{overflowWrap:"anywhere"}}>{address}</bdi></p><button type="button" className="pill-button" onClick={()=>void copyAddress(false)}>کپی لینک</button> <button type="button" className="pill-button" disabled={!form.locales.fa.name.trim()} onClick={()=>void copyAddress(true)}>کپی نام و لینک سایت</button></>:<p>نامی کوتاه و مجاز انتخاب کنید؛ تخصیص فقط پس از بررسی یکتا بودن و تأیید انجام می‌شود.</p>}
       </fieldset>
       <TenantSiteTemplatePicker content={content} onChange={(template,theme,effect)=>setForm(old=>old?({...old,template,theme,effect}):old)} disabled={busy}/>
       <TenantSiteGalleryEditor items={form.gallery} onChange={items=>update("gallery",items)} disabled={busy}/>

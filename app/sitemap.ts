@@ -1,4 +1,4 @@
-import {subscriptionWebsitePath,websiteIndustries} from "@/lib/subscription-website-seo";
+import { subscriptionWebsitePath, websiteIndustries } from "@/lib/subscription-website-seo";
 import { nationwideEditorialDate, nationwideGuideModifiedAt } from "@/lib/nationwide-editorial-dates";
 import { listServiceSitemapEntries } from "@/lib/server/service-sitemap";
 import type { MetadataRoute } from "next";
@@ -24,7 +24,9 @@ const nationalDiscoveryPublicationDate = "2026-11-05";
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const subscriptionPages: MetadataRoute.Sitemap = [subscriptionWebsitePath, ...websiteIndustries.map(i => subscriptionWebsitePath + "/" + i.slug)].map(path=>({url:baseUrl+path,lastModified:"2026-12-28",changeFrequency:"monthly",priority:0.72}));
   const staticPages: MetadataRoute.Sitemap = [
+    ...subscriptionPages,
     { url: baseUrl, lastModified: homepageBrandRefreshDate, changeFrequency: "daily", priority: 1 },
     { url: baseUrl + "/karaj", lastModified: seoRefreshDate, changeFrequency: "daily", priority: 0.95 },
     { url: baseUrl + "/karaj/curtain", lastModified: sixDomainSeoRefreshDate, changeFrequency: "daily", priority: 0.94 },
@@ -92,7 +94,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: business.planCode === "premium" ? 0.86 : 0.78,
   }));
 
-  const subscriptionPages:MetadataRoute.Sitemap=[{url:baseUrl+subscriptionWebsitePath,changeFrequency:"monthly",priority:0.78},...websiteIndustries.map(industry=>({url:baseUrl+subscriptionWebsitePath+"/"+industry.slug,changeFrequency:"monthly" as const,priority:0.72}))];
-  return [...staticPages,...subscriptionPages, ...guidePages, ...businessPages, ...nationalDiscoveryPages, ...await listServiceSitemapEntries()];
+  return [...staticPages, ...guidePages, ...businessPages, ...nationalDiscoveryPages, ...await listServiceSitemapEntries()];
 }
 
