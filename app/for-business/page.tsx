@@ -152,6 +152,7 @@ export default function ForBusinessPage() {
         </div>
       </section>
 
+      <section className="section"><div className="shell"><div className="glass-panel" style={{padding:24}}><h2>سایت اشتراکی برای کسب‌وکارهای دکوراسیون</h2><p>اگر علاوه بر غرفه رایگان به سایت با نام کسب‌وکار خودتان فکر می‌کنید، درباره مدل سایت آماده بدون خرید جداگانه هاست و دامنه بخوانید. سرویس در حال آماده‌سازی است و هنوز قابل خرید نیست.</p><a className="pill-button" href="/for-business/subscription-website">راهنمای سایت اشتراکی</a></div></div></section>
       <section className="section business-benefits" id="nationwide" aria-labelledby="nationwide-seller-title">
         <div className="shell">
           <h2 id="nationwide-seller-title">ثبت فروشگاه و معرفی متخصص دکوراسیون در سراسر ایران</h2>
