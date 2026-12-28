@@ -549,7 +549,11 @@ test("Three user-supplied exact color palettes are available and assigned to dis
   assert.equal(tenantDemoContent(template).theme,id);
   const html=renderTenantDemoHtml(template);
   for(const [name,value] of [["ground",ground],["accent",accent],["secondary",secondary]])assert.ok(html.includes("--"+name+":"+value));
-  assert.ok(html.includes("border-inline-end:5px solid var(--secondary)"));
+  const roleCss={curtain:"background:linear-gradient(130deg,var(--ground) 0%,var(--ground) 24%,var(--secondary) 92%)",designer:".template-designer header{background:var(--accent);color:var(--ground)",flooring:".template-flooring #contact{background:var(--accent);color:var(--ground)"};
+  assert.ok(html.includes(roleCss[template]),"Reference palette must render a substantial colored region");
+  assert.doesNotMatch(html.replace(/<style>[\s\S]*?<\/style>/g,""),/#[0-9a-f]{6}\b/i,"Hex swatches must not appear in customer-facing content");
+  const buttonColors=id==="flamingo"?["#FFFFFF",accent]:id==="sand-mocha"?[palette.colors.ink,secondary]:["#05080B",secondary];
+  assert.ok(contrast(...buttonColors)>=4.5,"Filled CTA text must have readable contrast");
  }
  for(const id of ["warm","studio","dark","neutral","blush","fuchsia","matcha","terracotta","black"])assert.ok(tenantSiteThemes.some(p=>p.id===id));
 });

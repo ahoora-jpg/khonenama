@@ -6,6 +6,48 @@ export function renderTenantSiteHtml(view:TenantSiteView,slug:string,preview=fal
   const {locale,dir,localized,colors,copy,contactPhone,template,effect}=view;
   const demo=preview&&sample;
   const secondary="secondary" in colors?colors.secondary:null;
+  // The three reference palettes have distinct visual roles, not interchangeable stripes.
+  // Keep the exact supplied colors as CSS tokens; neutral foregrounds are for readable text only.
+  const referencePaletteCss = secondary==="#A5467C" ? `
+    .call{background:var(--accent);color:white;border-color:var(--accent);border-inline-end-width:2px}
+    header strong,h2{color:var(--secondary)}
+    .template-curtain #about{width:100%;padding:clamp(1rem,2.5vw,2rem);gap:clamp(1rem,2vw,1.5rem);background:linear-gradient(130deg,var(--ground) 0%,var(--ground) 24%,var(--secondary) 92%);border-radius:1.75rem}
+    .template-curtain #about .intro-copy{width:min(100%,44rem);padding:clamp(.85rem,1.4vw,1.25rem);background:var(--ground);border-radius:1.2rem;color:var(--ink)}
+    .template-curtain .hero-photo{border:0;border-radius:1.2rem;height:clamp(205px,27vw,350px)}
+    .template-curtain #about .eyebrow{color:var(--ink)}
+    .template-curtain #services .cards li{background:var(--secondary);border-color:var(--secondary);color:white}
+    .template-curtain #contact{padding:1.5rem;background:var(--ground);border-top:4px solid var(--secondary)}
+    @media(max-width:680px){.template-curtain #about{border-radius:1.15rem}.template-curtain #about .intro-copy{padding:1rem}.template-curtain #about h1{font-size:clamp(1.7rem,8vw,2.6rem)}}
+  ` : secondary==="#FC75B4" ? `
+    .call{background:var(--secondary);color:var(--ink);border:2px solid var(--secondary)}
+    header strong,h2{color:var(--accent)}
+    .template-designer header{background:var(--accent);color:var(--ground);border:0;min-height:min(94vh,60rem)}
+    .template-designer header strong{color:var(--ground)}
+    .template-designer header nav a{border-color:color-mix(in srgb,var(--ground) 30%,transparent)}
+    .template-designer header a:focus-visible{outline-color:var(--secondary)}
+    .template-designer #about h1{color:var(--accent);font-weight:800;font-size:clamp(1.7rem,4vw,3.8rem)}
+    .template-designer #about .hero-photo{border-bottom:12px solid var(--secondary)}
+    .template-designer #about .intro-copy{border-bottom:4px solid var(--accent)}
+    .template-designer #about .call{padding-inline:1.5rem}
+    .template-designer #services .cards li{border-bottom:2px solid var(--accent);color:var(--accent)}
+    .template-designer #contact{padding:clamp(1.2rem,4vw,2rem);background:var(--accent);color:var(--ground)}
+    .template-designer #contact h2{color:var(--ground)}
+    .template-designer #contact a:focus-visible{outline-color:var(--secondary)}
+    @media(max-width:820px){.template-designer header{min-height:0}.template-designer #about .hero-photo{border-bottom-width:8px}}
+  ` : secondary==="#EB2F33" ? `
+    .call{background:var(--secondary);color:#05080B;border:2px solid var(--secondary)}
+    .template-flooring header{background:var(--ground);border-top:7px solid var(--secondary)}
+    .template-flooring #about{background:var(--ground);border:1px solid var(--accent);padding:clamp(1rem,2.5vw,1.5rem)}
+    .template-flooring #about h1{color:var(--secondary);font-weight:800;font-size:clamp(1.7rem,3.9vw,3.25rem)}
+    .template-flooring #about .hero-photo{border:8px solid var(--accent);border-bottom-color:var(--secondary)}
+    .template-flooring #contact{background:var(--accent);color:var(--ground);border-top:7px solid var(--secondary)}
+    .template-flooring #contact .call{background:var(--ground);color:var(--ink);border-color:var(--ground)}
+    .template-flooring #contact a:focus-visible{outline-color:var(--ground)}
+    .template-flooring #catalog h2{color:var(--accent)}
+    .template-flooring #services .cards li{border-inline-start:6px solid var(--secondary)}
+    @media(max-width:680px){.template-flooring #about .hero-photo{border-width:5px}}
+  ` : "";
+
   const demoImage=(index:number)=>demo&&/^\/images\/(?:editorial\/photo-[a-z0-9-]+|tenant-demo-photos\/(?:glass|mosaic|glow)-[1-3])\.webp$/.test(demoImages[index]??"")?demoImages[index]:null;
   const photo=(image:TenantSiteView["gallery"][number],index:number)=>demo?(demoImage(index)?`<img loading="lazy" decoding="async" src="${escape(demoImage(index)!)}" alt="${escape(image.alt)}">`:`<div class="sample-picture" role="img" aria-label="تصویر نمایشی">تصویر نمایشی</div>`):`<img loading="lazy" decoding="async" src="${preview?"/api/me/business/website-media/":subdomain?"/media/":"/sites/"+escape(slug)+"/fa/media/"}${escape(image.id)}" alt="${escape(image.alt)}">`;
   const services=localized.services.length>0?`<section id="services" aria-labelledby="services-title"><h2 id="services-title">${copy.services}</h2><ul class="cards">${localized.services.map(service=>`<li>${escape(service)}</li>`).join("")}</ul></section>`:"";
@@ -55,6 +97,7 @@ export function renderTenantSiteHtml(view:TenantSiteView,slug:string,preview=fal
   .effect-mosaic #gallery .cards{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.8fr);align-items:stretch;gap:.9rem}.effect-mosaic #gallery li{margin:0;padding:.45rem;border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);border-radius:1.05rem;background:var(--surface)}.effect-mosaic #gallery figure{display:flex;flex-direction:column;height:100%}.effect-mosaic #gallery img{height:clamp(200px,24vw,310px);max-height:none;aspect-ratio:auto;border-radius:.7rem}.effect-mosaic #gallery li:nth-child(3n){grid-column:1/-1}.effect-mosaic #gallery figcaption{padding:.45rem .4rem}.template-mosaic.effect-mosaic #gallery .cards{grid-template-columns:1fr;gap:.7rem}.template-mosaic.effect-mosaic #gallery img{height:200px}
   .effect-glow .call{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent),0 0 22px color-mix(in srgb,var(--accent) 30%,transparent)}.effect-glow .call::after{content:"";position:absolute;inset:-2px;border-radius:inherit;border:1px solid #ffffff85;pointer-events:none;opacity:0;box-shadow:0 0 20px var(--accent);transition:opacity 180ms ease}.effect-glow #about .intro-copy{border-inline-start:2px solid var(--accent);padding-inline-start:1rem}
   ${secondary?'.eyebrow,.effect-glass #about .intro-copy .eyebrow,.template-luxury #about:not(.has-hero) .eyebrow{color:var(--ink)}header{background-image:linear-gradient(to bottom,var(--secondary) 0 4px,transparent 4px)}.call{border-inline-end:5px solid var(--secondary)}.hero-photo{border-block-end:5px solid var(--secondary)}.effect-glass #about .intro-copy{background:var(--surface)}':''}
+  ${referencePaletteCss}
   @media(hover:hover) and (pointer:fine){nav a:hover{opacity:.72}.effect-glow a.call:hover{transform:translateY(-2px)}.effect-glow a.call:hover::after{opacity:.9}.effect-mosaic #gallery figure:hover img{transform:scale(1.025)}}
   @media(max-width:820px){.template-designer,.template-local{display:block}.template-designer header,.template-local header{position:static;min-height:0;display:flex;align-items:flex-start;gap:.7rem;padding:1rem;border-inline:none;border-block-end:1px solid var(--accent)}.template-designer header nav,.template-local header nav{display:flex;flex-wrap:wrap;gap:.25rem .75rem}.template-flooring .side-intro,.template-installer .installer-front,.template-mosaic .mosaic-front{grid-template-columns:1fr}.template-flooring #contact,.template-installer #contact{min-height:150px}.template-local #about.has-hero,.template-glow #about.has-hero{grid-template-columns:1fr}.template-mosaic header{grid-template-columns:1fr}.template-glass header{margin-inline:1rem}.template-glow .hero-photo{height:300px}}
   @media(max-width:680px){.has-hero,.template-flooring #about,.template-designer #about .intro-copy,.template-installer #services .cards,.template-glow #catalog .cards,.template-local #catalog li{grid-template-columns:1fr}.template-flooring #catalog li{grid-template-columns:1fr 1fr}.template-flooring .hero-photo{height:210px}.template-designer #gallery .cards,.template-installer #gallery .cards,.template-luxury #gallery .cards,.template-glass #gallery .cards,.template-glow #gallery .cards,.template-local #gallery .cards,.template-curtain #gallery .cards,.effect-mosaic #gallery .cards{grid-template-columns:1fr}.template-designer #gallery li:last-child{margin-top:0}.template-glass #about.has-hero,.template-luxury .luxury-hero #about{min-height:430px}.template-glass header{border-radius:1.15rem;padding:1rem}.template-glow header{gap:.7rem}.template-luxury #about .intro-copy{padding:1.25rem}.template-local .hero-photo{height:230px}.template-installer #services li{padding:.7rem}.template-mosaic #gallery img,.effect-mosaic #gallery img{height:210px}.template-glow #about.has-hero{min-height:0}}

@@ -43,6 +43,13 @@ function button(label:string){return [...document.querySelectorAll("button")].fi
     check(scroll<=width+3,option.id+" "+mode+" overflow "+scroll+"/"+width);
     check(doc.querySelectorAll("img").length===3&&[...doc.images].every(img=>["/images/editorial/","/images/tenant-demo-photos/"].some(prefix=>img.getAttribute("src")?.startsWith(prefix))),"real demo images");
     check(doc.documentElement.lang==="fa"&&doc.documentElement.dir==="rtl",option.id+" rtl");
+    check(!/#[0-9a-f]{6}\\b/i.test(doc.body.innerText),option.id+" customer preview contains visible hex");
+    check(!/#[0-9a-f]{6}\\b/i.test(document.body.innerText),option.id+" picker contains visible hex");
+    const styles=(selector:string)=>doc.defaultView!.getComputedStyle(doc.querySelector(selector)!);
+    if(option.id==="curtain"){check(styles("#about").backgroundImage.includes("linear-gradient")&&styles("#about .call").backgroundColor==="rgb(0, 74, 253)","flamingo hierarchy");}
+    if(option.id==="designer"){check(styles("header").backgroundColor==="rgb(71, 67, 41)"&&styles("#about .call").backgroundColor==="rgb(252, 117, 180)","sand/mocha hierarchy");}
+    if(option.id==="flooring"){check(styles("#about h1").color==="rgb(235, 47, 51)"&&styles("#contact").backgroundColor==="rgb(99, 156, 197)"&&styles("#about .call").backgroundColor==="rgb(235, 47, 51)","Egyptian hierarchy");}
+
     check(document.querySelectorAll('article button[aria-pressed="true"]').length===1,option.id+" selected");
     records.push(option.id+":"+mode+":"+width+"/"+scroll);
    }
