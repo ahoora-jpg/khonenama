@@ -63,6 +63,7 @@ export default function Header() {
                 <summary>برای کسب‌وکارها</summary>
                 <div className="site-menu-details-links">
                   <a href="/for-business">راهنمای حضور در خونه‌نما</a>
+                  <a href="/for-business/subscription-website">راهنمای سایت اشتراکی دکوراسیون</a>
                   <a href="/business/login">ورود کسب‌وکار</a>
                   <a className="pill-button dark" href="/register-business">ساخت رایگان غرفه</a>
                 </div>
