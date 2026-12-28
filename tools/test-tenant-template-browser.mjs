@@ -28,9 +28,13 @@ function button(label:string){return [...document.querySelectorAll("button")].fi
  await until(()=>document.querySelectorAll("article").length===6);
  let records=[];
  const frame=()=>document.querySelector<HTMLIFrameElement>('iframe[title="پیش‌نمایش خصوصی قالب"]')!;
+ const initial=document.querySelector('article button[aria-pressed="true"]');
+ document.querySelectorAll('article button[aria-label^="مشاهده کامل نمونه"]')[0].click();
+ await until(()=>frame().contentDocument?.body?.classList.contains("template-curtain")===true);
+ check(initial?.getAttribute("aria-pressed")==="true","cover preview changed owner selection");
  for(const [index,option] of tenantSiteTemplates.entries()){
    document.querySelectorAll("article button[aria-pressed]")[index].click();button("نمونه طراحی").click();
-   await until(()=>frame().contentDocument?.body.classList.contains("template-"+option.id)===true);
+   await until(()=>frame().contentDocument?.body?.classList.contains("template-"+option.id)===true);
    for(const mode of ["موبایل","دسکتاپ"]){
     button(mode).click();await wait();
     const iframe=frame(),doc=iframe.contentDocument!,width=doc.documentElement.clientWidth,scroll=doc.documentElement.scrollWidth;
@@ -43,10 +47,10 @@ function button(label:string){return [...document.querySelectorAll("button")].fi
     records.push(option.id+":"+mode+":"+width+"/"+scroll);
    }
  }
- button("اطلاعات خودم").click();await until(()=>frame().contentDocument?.body.textContent?.includes("محتوای اختصاصی آزمایشی")===true);
+ button("اطلاعات خودم").click();await until(()=>frame().contentDocument?.body?.textContent?.includes("محتوای اختصاصی آزمایشی")===true);
  check(!frame().contentDocument!.body.textContent!.includes("کسب‌وکار خیالی")&&frame().contentDocument!.querySelectorAll("img").length===0,"sample leaked into tenant content");
  button("نمونه طراحی").click();document.querySelectorAll("article button[aria-pressed]")[2].click();button("نمونه طراحی").click();button(new URL(location.href).searchParams.get("view")==="desktop"?"دسکتاپ":"موبایل").click();
- await until(()=>frame().contentDocument?.body.classList.contains("template-designer")===true);
+ await until(()=>frame().contentDocument?.body?.classList.contains("template-designer")===true);
  if(new URL(location.href).searchParams.has("view"))frame().scrollIntoView({block:"center"});
  document.getElementById("result")!.textContent="PASS "+records.join(" | ");
 }catch(e){document.getElementById("result")!.textContent="FAIL "+String(e);}})();
