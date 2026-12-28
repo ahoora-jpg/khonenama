@@ -29,7 +29,7 @@ function button(label:string){return [...document.querySelectorAll("button")].fi
  let records=[];
  const frame=()=>document.querySelector<HTMLIFrameElement>('iframe[title="پیش‌نمایش خصوصی قالب"]')!;
  for(const [index,option] of tenantSiteTemplates.entries()){
-   document.querySelectorAll("article button")[index].click();
+   document.querySelectorAll("article button[aria-pressed]")[index].click();button("نمونه طراحی").click();
    await until(()=>frame().contentDocument?.body.classList.contains("template-"+option.id)===true);
    for(const mode of ["موبایل","دسکتاپ"]){
     button(mode).click();await wait();
@@ -37,21 +37,22 @@ function button(label:string){return [...document.querySelectorAll("button")].fi
     const expected=mode==="موبایل"?360:900;
     check(iframe.clientWidth===expected&&width<=expected&&width>=expected-25,option.id+" viewport "+width+" outer "+iframe.clientWidth);
     check(scroll<=width+3,option.id+" "+mode+" overflow "+scroll+"/"+width);
+    check(doc.querySelectorAll("img").length===4&&[...doc.images].every(img=>img.getAttribute("src")?.startsWith("/images/editorial/")),"real demo images");
     check(doc.documentElement.lang==="fa"&&doc.documentElement.dir==="rtl",option.id+" rtl");
     check(document.querySelectorAll('article button[aria-pressed="true"]').length===1,option.id+" selected");
     records.push(option.id+":"+mode+":"+width+"/"+scroll);
    }
  }
  button("اطلاعات خودم").click();await until(()=>frame().contentDocument?.body.textContent?.includes("محتوای اختصاصی آزمایشی")===true);
- check(!frame().contentDocument!.body.textContent!.includes("فقط نمونه طراحی"),"sample leaked into tenant content");
- button("نمونه طراحی").click();document.querySelectorAll("article button")[2].click();button(new URL(location.href).searchParams.get("view")==="desktop"?"دسکتاپ":"موبایل").click();
+ check(!frame().contentDocument!.body.textContent!.includes("کسب‌وکار خیالی")&&frame().contentDocument!.querySelectorAll("img").length===0,"sample leaked into tenant content");
+ button("نمونه طراحی").click();document.querySelectorAll("article button[aria-pressed]")[2].click();button("نمونه طراحی").click();button(new URL(location.href).searchParams.get("view")==="desktop"?"دسکتاپ":"موبایل").click();
  await until(()=>frame().contentDocument?.body.classList.contains("template-designer")===true);
  if(new URL(location.href).searchParams.has("view"))frame().scrollIntoView({block:"center"});
  document.getElementById("result")!.textContent="PASS "+records.join(" | ");
 }catch(e){document.getElementById("result")!.textContent="FAIL "+String(e);}})();
 `);
  await build({root:tmp,configFile:false,plugins:[react()],resolve:{alias:{"@":root}},build:{outDir:join(tmp,"dist"),emptyOutDir:true},logLevel:"error"});
- server=createServer(async(req,res)=>{try{const pathname=new URL(req.url||"/","http://localhost").pathname;const path=join(tmp,"dist",pathname==="/"?"/index.html":pathname);const data=await readFile(path);res.setHeader("Content-Type",path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":"text/html");res.end(data);}catch{res.statusCode=404;res.end();}});
+ server=createServer(async(req,res)=>{try{const pathname=new URL(req.url||"/","http://localhost").pathname;const path=pathname.startsWith("/images/")||pathname.startsWith("/fonts/")?join(root,"public",pathname):join(tmp,"dist",pathname==="/"?"/index.html":pathname);const data=await readFile(path);res.setHeader("Content-Type",path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":path.endsWith(".webp")?"image/webp":path.endsWith(".woff2")?"font/woff2":"text/html");res.end(data);}catch{res.statusCode=404;res.end();}});
  await new Promise(r=>server.listen(0,"127.0.0.1",r));
  const url="http://127.0.0.1:"+server.address().port;
  const args=["--headless","--no-sandbox","--disable-gpu","--disable-background-networking","--disable-dev-shm-usage","--window-size=1280,1000","--virtual-time-budget=18000"];

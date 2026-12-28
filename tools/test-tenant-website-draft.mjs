@@ -513,3 +513,21 @@ test("Six Persian templates render different document structures and preserve se
  const preview=renderTenantSiteHtml(tenantSiteView({...base,template:"luxury"},"fa"),"",true,true);
  assert.match(preview,/تصویر نمایشی/);assert.doesNotMatch(preview,/src="\/sites\/|href="tel:/);
 });
+
+test("Complete sample content is only visible in the demo; template choices leave an empty owner draft",async()=>{
+ const {tenantDemoContent,renderTenantDemoHtml}=await import("../lib/tenant-site-demos.ts");
+ const brands=new Set();
+ for(const {id,theme} of tenantSiteTemplates){
+   const sample=tenantDemoContent(id),demo=renderTenantDemoHtml(id);
+   brands.add(sample.locales.fa.name);
+   assert.equal(sample.catalog.length,3); assert.equal(sample.gallery.length,3); assert.equal(sample.locales.fa.services.length,4);
+   assert.match(demo,/کسب‌وکار خیالی/); assert.match(demo,/تماس واقعی فعال نیست/);
+   assert.equal((demo.match(/src="\/images\/editorial\/photo-/g)||[]).length,4);
+   assert.doesNotMatch(demo,/href="tel:|\/sites\/|sample-picture" role=/);
+   const blank={...defaultSiteContent("نام برند واقعی"),template:id,theme};
+   assert.equal(blank.catalog.length,0); assert.equal(blank.gallery.length,0); assert.equal(blank.locales.fa.description,"");
+   const stored=normalizeTenantSiteDraftInput(tenantSiteDraftInput(blank)); const html=renderTenantSiteHtml(tenantSiteView(stored,"fa"),"");
+   assert.doesNotMatch(html,/کسب‌وکار خیالی|\/images\/editorial\/|تماس واقعی فعال نیست/); assert.ok(!html.includes(sample.locales.fa.name));
+ }
+ assert.equal(brands.size,6);
+});
