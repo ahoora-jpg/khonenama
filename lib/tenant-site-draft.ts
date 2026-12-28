@@ -1,13 +1,20 @@
+export const tenantSiteEffects=[
+ {id:"normal",label:"معمولی و آرام"},
+ {id:"glass",label:"شیشه مایع"},
+ {id:"mosaic",label:"موزاییک تصویری"},
+ {id:"glow",label:"حاشیه نورانی"},
+] as const;
+export type TenantSiteEffect=typeof tenantSiteEffects[number]["id"];
 export const tenantSiteTemplates=[
- {id:"curtain",label:"پرده و دکور",description:"محصولات و نمونه‌ها در اولویت، کارت‌های تصویری",theme:"warm"},
- {id:"flooring",label:"کفپوش و قیمت",description:"فهرست قیمت خوانا و ردیفی، استعلام سریع",theme:"studio"},
- {id:"designer",label:"نمونه‌کار طراح",description:"گالری در ابتدای صفحه، معرفی و خدمات در ادامه",theme:"studio"},
- {id:"installer",label:"نصاب و خدمات",description:"تماس و خدمات در ابتدای صفحه، نمایش مراحل",theme:"warm"},
- {id:"luxury",label:"گالری لوکس",description:"معرفی بزرگ و تمام‌عرض، تصاویر برجسته",theme:"dark"},
- {id:"glass",label:"پرده و شیشه مایع",description:"قاب شیشه‌ای روی تصویر، معرفی آرام و گالری نامتقارن",theme:"blush"},
- {id:"mosaic",label:"موزاییک تصویری",description:"گالری بزرگ موزاییکی، متن مینیمال و قاب‌های شفاف",theme:"matcha"},
- {id:"glow",label:"گالری نورانی",description:"چیدمان تمام‌عرض لوکس، تصاویر شاخص و دکمه نورانی",theme:"black"},
- {id:"local",label:"فروشگاه محلی",description:"صفحه معرفی ساده، تماس و اطلاعات در ستون راست",theme:"warm"},
+ {id:"curtain",label:"پرده و دکور",description:"بوتیک روشن با عنوان مرکزی، سربرگ دو ردیف و تصاویر پارچه",theme:"warm",effect:"normal"},
+ {id:"flooring",label:"کفپوش و قیمت",description:"کاتالوگ فنی رنگ آبی و فهرست قیمت ردیفی، استعلام سریع",theme:"studio",effect:"normal"},
+ {id:"designer",label:"نمونه‌کار طراح",description:"پرتره معماری با تایپوگرافی تحریریه و گالری بلند",theme:"neutral",effect:"mosaic"},
+ {id:"installer",label:"نصاب و خدمات",description:"طرح رنگ گرم با مسیر خدمات مرحله‌ای و تماس برجسته",theme:"terracotta",effect:"normal"},
+ {id:"luxury",label:"گالری لوکس",description:"قاب سینمایی تمام‌عرض، فضای تیره و منوی مینیمال",theme:"dark",effect:"glass"},
+ {id:"glass",label:"پرده و شیشه مایع",description:"قاب شیشه‌ای روی تصویر، معرفی آرام و منوی کپسولی",theme:"blush",effect:"glass"},
+ {id:"mosaic",label:"موزاییک تصویری",description:"چیدمان نامتقارن تصاویر و قاب‌های سبز ماچا",theme:"matcha",effect:"mosaic"},
+ {id:"glow",label:"گالری نورانی",description:"صفحه مشکی لوکس با خطوط طلایی و دکمه نورانی",theme:"black",effect:"glow"},
+ {id:"local",label:"فروشگاه محلی",description:"منوی عمودی و ستون معرفی سرخابی کنار محصولات",theme:"fuchsia",effect:"normal"},
 ] as const;
 export type TenantSiteTemplate=typeof tenantSiteTemplates[number]["id"];
 export const tenantSiteThemes = [
@@ -18,6 +25,7 @@ export const tenantSiteThemes = [
   { id: "blush", label: "صورتی ملایم", colors: { background: "#fff0f3", ink: "#39222b", accent: "#98465e", panel: "#fff8fa" } },
   { id: "fuchsia", label: "سرخابی", colors: { background: "#ffeaf5", ink: "#3d1730", accent: "#a10e65", panel: "#fff7fb" } },
   { id: "matcha", label: "سبز ماچا", colors: { background: "#f0f3e7", ink: "#243528", accent: "#48663b", panel: "#fbfcf6" } },
+  { id: "terracotta", label: "آجری و کرم", colors: { background: "#f6eadb", ink: "#38251b", accent: "#9b4724", panel: "#fff8ef" } },
   { id: "black", label: "مشکی لوکس", colors: { background: "#161615", ink: "#f6efe0", accent: "#e2c188", panel: "#272522" } },
 ] as const;
 export type TenantSiteTheme = typeof tenantSiteThemes[number]["id"];
@@ -33,7 +41,7 @@ export type TenantCatalogItem={id:string;kind:"product"|"service";locales:Record
 export const MAX_TENANT_GALLERY_ITEMS=6;
 export type TenantGalleryItem={id:string;alt:string};
 export const tenantMediaId=(id:unknown):id is string=>typeof id==="string"&&/^[a-f0-9]{64}$/.test(id);
-export type TenantSiteContent = { defaultLocale: TenantSiteLocale; locales: Record<TenantSiteLocale, TenantSiteLocaleContent>; theme: TenantSiteTheme; template:TenantSiteTemplate; contactPhone: string; catalog:TenantCatalogItem[]; gallery:TenantGalleryItem[] };
+export type TenantSiteContent = { defaultLocale: TenantSiteLocale; locales: Record<TenantSiteLocale, TenantSiteLocaleContent>; theme: TenantSiteTheme; template:TenantSiteTemplate; effect:TenantSiteEffect; contactPhone: string; catalog:TenantCatalogItem[]; gallery:TenantGalleryItem[] };
 export type TenantSiteDraft = { content: TenantSiteContent; updatedAt: string | null };
 export function isTenantSiteLocale(value: unknown): value is TenantSiteLocale {
   return value === "fa";
@@ -42,7 +50,7 @@ export function emptyLocaleContent(name = ""): TenantSiteLocaleContent {
   return { name: name.slice(0,100), headline: "", description: "", services: [] };
 }
 export function defaultSiteContent(name: string): TenantSiteContent {
-  return { defaultLocale: "fa", locales: { fa: emptyLocaleContent(name) }, theme: "warm", template:"local", contactPhone: "", catalog:[],gallery:[] };
+  return { defaultLocale: "fa", locales: { fa: emptyLocaleContent(name) }, theme: "warm", template:"local",effect:"normal", contactPhone: "", catalog:[],gallery:[] };
 }
 function record(input: unknown): Record<string, unknown> | null {
   return input !== null && typeof input === "object" && !Array.isArray(input) ? input as Record<string, unknown> : null;
@@ -127,12 +135,13 @@ export function normalizeTenantSiteContent(input: unknown, acceptStoredTimestamp
   // Read and accept this exact shape, retain its Persian content.
   if (acceptStoredTimestamps && exactKeys(row,"contactPhone,description,headline,name,services,theme")) {
     const fa=normalizeLocale({name:row.name,headline:row.headline,description:row.description,services:row.services});
-    return fa ? {defaultLocale:"fa",locales:{fa},theme:theme.id,template:"local",contactPhone,catalog:[],gallery:[]} : null;
+    return fa ? {defaultLocale:"fa",locales:{fa},theme:theme.id,template:"local",effect:"normal",contactPhone,catalog:[],gallery:[]} : null;
   }
   const legacy=acceptStoredTimestamps&&exactKeys(row,"contactPhone,defaultLocale,locales,theme");
   const oldGallery=acceptStoredTimestamps&&exactKeys(row,"catalog,contactPhone,defaultLocale,gallery,locales,theme");
   const oldCatalog=acceptStoredTimestamps&&exactKeys(row,"catalog,contactPhone,defaultLocale,locales,theme");
-  if ((!legacy&&!oldCatalog&&!oldGallery&&!exactKeys(row,"catalog,contactPhone,defaultLocale,gallery,locales,template,theme")) || !isTenantSiteLocale(row.defaultLocale)) return null;
+  const oldModern=acceptStoredTimestamps&&exactKeys(row,"catalog,contactPhone,defaultLocale,gallery,locales,template,theme");
+  if ((!legacy&&!oldCatalog&&!oldGallery&&!oldModern&&!exactKeys(row,"catalog,contactPhone,defaultLocale,effect,gallery,locales,template,theme")) || !isTenantSiteLocale(row.defaultLocale)) return null;
   const locales=record(row.locales);
   if (!locales || !(exactKeys(locales,"fa")||(acceptStoredTimestamps&&exactKeys(locales,"en,fa")&&locales.en===null))) return null;
   const fa=normalizeLocale(locales.fa);
@@ -140,7 +149,8 @@ export function normalizeTenantSiteContent(input: unknown, acceptStoredTimestamp
   const catalog=legacy?[]:normalizeCatalog(row.catalog,{fa},acceptStoredTimestamps);
   const gallery=legacy||oldCatalog?[]:normalizeTenantGallery(row.gallery);
   const template=legacy||oldCatalog||oldGallery?"local":tenantSiteTemplates.find(t=>t.id===row.template)?.id;
-  return catalog&&gallery&&template?{defaultLocale:"fa",locales:{fa},theme:theme.id,template,contactPhone,catalog,gallery}:null;
+  const effect=legacy||oldCatalog||oldGallery||oldModern?(tenantSiteTemplates.find(t=>t.id===template)?.effect??"normal"):tenantSiteEffects.find(e=>e.id===row.effect)?.id;
+  return catalog&&gallery&&template&&effect?{defaultLocale:"fa",locales:{fa},theme:theme.id,template,effect,contactPhone,catalog,gallery}:null;
 }
 // Browser writes cannot assert a last-updated date. Older shapes are read-only to prevent
 // a stale client from silently deleting a catalog introduced by a newer editor.
@@ -190,6 +200,6 @@ export function tenantSiteView(content: TenantSiteContent, locale: TenantSiteLoc
     const label=(date:string|null)=>date&&dateIso(date)?new Intl.DateTimeFormat("fa-IR",{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).format(new Date(date))+" UTC":null;
     return [{...value,id:item.id,kindLabel:copy[item.kind],priceLabel,updatedAt:item.updatedAt,updatedLabel:label(item.updatedAt),priceUpdatedAt:item.priceUpdatedAt,priceUpdatedLabel:label(item.priceUpdatedAt)}];
   });
-  return { locale, dir: "rtl" as const, localized, colors:theme.colors, template:content.template, contactPhone:content.contactPhone, copy:tenantSiteCopy[locale], catalog, gallery:content.gallery };
+  return { locale, dir: "rtl" as const, localized, colors:theme.colors, template:content.template, effect:content.effect, contactPhone:content.contactPhone, copy:tenantSiteCopy[locale], catalog, gallery:content.gallery };
 }
 export type TenantSiteView = NonNullable<ReturnType<typeof tenantSiteView>>;

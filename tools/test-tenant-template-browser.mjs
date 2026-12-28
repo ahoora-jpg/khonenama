@@ -17,8 +17,8 @@ try {
 import React,{useState} from "react";
 import {createRoot} from "react-dom/client";
 import Picker from "@/components/TenantSiteTemplatePicker";
-import {defaultSiteContent,tenantSiteTemplates,tenantSiteThemes} from "@/lib/tenant-site-draft";
-function Fixture(){const [content,setContent]=useState({...defaultSiteContent("فروشگاه نمونه آزمون"),locales:{fa:{name:"فروشگاه نمونه آزمون",headline:"محتوای اختصاصی آزمایشی",description:"داده ساختگی",services:["نصب"]}}});return <Picker content={content} disabled={false} onChange={(template,theme)=>setContent(old=>({...old,template,theme}))}/>;}
+import {defaultSiteContent,tenantSiteTemplates,tenantSiteThemes,tenantSiteEffects} from "@/lib/tenant-site-draft";
+function Fixture(){const [content,setContent]=useState({...defaultSiteContent("فروشگاه نمونه آزمون"),locales:{fa:{name:"فروشگاه نمونه آزمون",headline:"محتوای اختصاصی آزمایشی",description:"داده ساختگی",services:["نصب"]}}});return <Picker content={content} disabled={false} onChange={(template,theme,effect)=>setContent(old=>({...old,template,theme,effect}))}/>;}
 createRoot(document.getElementById("root")!).render(<Fixture/>);
 const wait=(ms=200)=>new Promise(r=>setTimeout(r,ms));
 function check(ok:boolean,label:string){if(!ok)throw Error(label);}
@@ -41,19 +41,20 @@ function button(label:string){return [...document.querySelectorAll("button")].fi
     const expected=mode==="موبایل"?360:900;
     check(iframe.clientWidth===expected&&width<=expected&&width>=expected-25,option.id+" viewport "+width+" outer "+iframe.clientWidth);
     check(scroll<=width+3,option.id+" "+mode+" overflow "+scroll+"/"+width);
-    check(doc.querySelectorAll("img").length===4&&[...doc.images].every(img=>img.getAttribute("src")?.startsWith("/images/editorial/")),"real demo images");
+    check(doc.querySelectorAll("img").length===3&&[...doc.images].every(img=>["/images/editorial/","/images/tenant-demo-photos/"].some(prefix=>img.getAttribute("src")?.startsWith(prefix))),"real demo images");
     check(doc.documentElement.lang==="fa"&&doc.documentElement.dir==="rtl",option.id+" rtl");
     check(document.querySelectorAll('article button[aria-pressed="true"]').length===1,option.id+" selected");
     records.push(option.id+":"+mode+":"+width+"/"+scroll);
    }
  }
- // All three premium layouts accept every palette and keep demo preview separate from owner data.
- for(const id of ["glass","mosaic","glow"]){
+ // Every layout accepts all four independent effects; premium layouts also accept every palette and keep demo preview separate from owner data.
+ for(const {id} of tenantSiteTemplates){
   const index=tenantSiteTemplates.findIndex(t=>t.id===id);document.querySelectorAll("article button[aria-pressed]")[index].click();button("نمونه طراحی").click();
   await until(()=>frame().contentDocument?.body?.classList.contains("template-"+id)===true&&frame().contentDocument?.querySelector(".demo-note")!==null);
-  for(const palette of tenantSiteThemes){button(palette.label).click();await until(()=>frame().contentDocument?.body?.classList.contains("template-"+id)===true&&frame().contentDocument?.querySelector("style")?.textContent?.includes("--ground:"+palette.colors.background)===true);}
+  for(const palette of (["glass","mosaic","glow"].includes(id)?tenantSiteThemes:[tenantSiteThemes.at(-1)!])){button(palette.label).click();await until(()=>frame().contentDocument?.body?.classList.contains("template-"+id)===true&&frame().contentDocument?.querySelector("style")?.textContent?.includes("--ground:"+palette.colors.background)===true);}
+  for(const effect of tenantSiteEffects){button(effect.label).click();await until(()=>frame().contentDocument?.body?.classList.contains("template-"+id)===true&&frame().contentDocument?.body?.classList.contains("effect-"+effect.id)===true);}
  }
- button("دریافت این طرح و رنگ بدون محتوای نمونه").click();await until(()=>frame().contentDocument?.body?.textContent?.includes("محتوای اختصاصی آزمایشی")===true);check(frame().contentDocument!.querySelector("style")!.textContent!.includes("--ground:"+tenantSiteThemes.at(-1)!.colors.background),"palette selection not applied");
+ button("دریافت این طرح، رنگ و افکت بدون محتوای نمونه").click();await until(()=>frame().contentDocument?.body?.textContent?.includes("محتوای اختصاصی آزمایشی")===true);check(frame().contentDocument!.querySelector("style")!.textContent!.includes("--ground:"+tenantSiteThemes.at(-1)!.colors.background),"palette selection not applied");check(frame().contentDocument!.body.classList.contains("effect-glow"),"effect not applied");
  button("اطلاعات خودم").click();await until(()=>frame().contentDocument?.body?.textContent?.includes("محتوای اختصاصی آزمایشی")===true);
  check(!frame().contentDocument!.body.textContent!.includes("کسب‌وکار خیالی")&&frame().contentDocument!.querySelectorAll("img").length===0,"sample leaked into tenant content");
  button("نمونه طراحی").click();document.querySelectorAll("article button[aria-pressed]")[2].click();button("نمونه طراحی").click();button(new URL(location.href).searchParams.get("view")==="desktop"?"دسکتاپ":"موبایل").click();
@@ -66,7 +67,7 @@ function button(label:string){return [...document.querySelectorAll("button")].fi
  server=createServer(async(req,res)=>{try{const pathname=new URL(req.url||"/","http://localhost").pathname;const path=pathname.startsWith("/images/")||pathname.startsWith("/fonts/")?join(root,"public",pathname):join(tmp,"dist",pathname==="/"?"/index.html":pathname);const data=await readFile(path);res.setHeader("Content-Type",path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":path.endsWith(".webp")?"image/webp":path.endsWith(".woff2")?"font/woff2":"text/html");res.end(data);}catch{res.statusCode=404;res.end();}});
  await new Promise(r=>server.listen(0,"127.0.0.1",r));
  const url="http://127.0.0.1:"+server.address().port;
- const args=["--headless","--no-sandbox","--disable-gpu","--disable-background-networking","--disable-dev-shm-usage","--window-size=1280,1000","--virtual-time-budget=35000"];
+ const args=["--headless","--no-sandbox","--disable-gpu","--disable-background-networking","--disable-dev-shm-usage","--window-size=1280,1000","--virtual-time-budget=45000"];
  const run=(extra,target=url)=>new Promise((resolve,reject)=>{const child=spawn(chrome,[...args,...extra,target]);let out="",err="";const timer=setTimeout(()=>{child.kill("SIGKILL");reject(Error("browser timeout"));},60000);child.stdout.on("data",d=>out+=d);child.stderr.on("data",d=>err+=d);child.on("error",reject);child.on("exit",code=>{clearTimeout(timer);code===0?resolve(out):reject(Error(err));});});
  const dom=await run(["--dump-dom"]);
  const result=dom.match(/<pre id="result">([^<]*)<\/pre>/)?.[1]||"missing";

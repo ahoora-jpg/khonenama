@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { normalizeTenantSiteContent, normalizeTenantSiteDraftInput, tenantSiteDraftInput, tenantSiteThemes, type TenantSiteContent, type TenantSiteLocaleContent } from "@/lib/tenant-site-draft";
+import { normalizeTenantSiteContent, normalizeTenantSiteDraftInput, tenantSiteDraftInput, tenantSiteThemes,tenantSiteEffects, type TenantSiteContent, type TenantSiteLocaleContent } from "@/lib/tenant-site-draft";
 import TenantSiteDraftView from "@/components/TenantSiteDraftView";
 import TenantSiteCatalogEditor from "@/components/TenantSiteCatalogEditor";
 import TenantSiteTemplatePicker from "@/components/TenantSiteTemplatePicker";
@@ -52,13 +52,14 @@ export default function TenantSiteDraftEditor() {
           <label className="form-row"><span>معرفی</span><textarea lang="fa" dir="rtl" rows={5} value={form.locales.fa.description} maxLength={1500} onChange={e=>updateLocale("description",e.target.value)}/></label>
           <label className="form-row"><span>خدمات (هر خدمت یک خط، حداکثر ۱۲ مورد)</span><textarea lang="fa" dir="rtl" rows={5} value={serviceText} maxLength={1212} onChange={e=>setServiceText(e.target.value)}/></label>
       </fieldset>
-      <TenantSiteTemplatePicker content={content} onChange={(template,theme)=>setForm(old=>old?({...old,template,theme}):old)} disabled={busy}/>
+      <TenantSiteTemplatePicker content={content} onChange={(template,theme,effect)=>setForm(old=>old?({...old,template,theme,effect}):old)} disabled={busy}/>
       <TenantSiteGalleryEditor items={form.gallery} onChange={items=>update("gallery",items)} disabled={busy}/>
       <TenantSiteCatalogEditor items={form.catalog} onChange={items=>update("catalog",items)} disabled={busy}/>
       <fieldset disabled={busy}>
         <legend>ظاهر و تماس</legend>
         <label className="form-row"><span>شماره تماس برای نمایش عمومی بعد از انتشار (اختیاری)</span><input dir="ltr" inputMode="tel" value={form.contactPhone} maxLength={25} onChange={e=>update("contactPhone",e.target.value)}/></label>
         <label className="form-row"><span>رنگ کلی سایت</span><select value={form.theme} onChange={e=>update("theme",e.target.value as TenantSiteContent["theme"])}>{tenantSiteThemes.map(theme=><option value={theme.id} key={theme.id}>{theme.label}</option>)}</select></label>
+        <label className="form-row"><span>افکت مستقل سایت</span><select value={form.effect} onChange={e=>update("effect",e.target.value as TenantSiteContent["effect"])}>{tenantSiteEffects.map(effect=><option value={effect.id} key={effect.id}>{effect.label}</option>)}</select></label>
         {!valid&&<p role="status">نام برند باید دست‌کم دو حرف باشد؛ نام و واحد قیمت محصولات، تعداد خدمات و شماره تماس را بررسی کنید.</p>}
         <button type="button" className="pill-button dark" disabled={busy||!valid} onClick={()=>void save()}>{busy?"در حال ذخیره…":"ذخیره پیش‌نویس سایت"}</button>
       </fieldset>
