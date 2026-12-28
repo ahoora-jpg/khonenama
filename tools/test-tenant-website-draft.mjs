@@ -25,8 +25,8 @@ const fa=(name="کسب‌وکار الف")=>localized(name,"خدمات فارس�
 const en=(name="Business A")=>localized(name,"English services","English introduction",["Installation"]);
 const content=(name="Business A")=>({defaultLocale:"fa",locales:{fa:fa(name+" FA")},theme:"warm",template:"local",effect:"normal",contactPhone:"09121234567",catalog:[],gallery:[]});
 const migration=(sqlite,name)=>sqlite.exec(readFileSync(new URL("../db/migrations/"+name,import.meta.url),"utf8"));
-test("Nine fixed palettes, exact Persian-only content and rejection of other languages and control fields",()=>{
-  assert.equal(tenantSiteThemes.length,9);
+test("Twelve fixed palettes, exact Persian-only content and rejection of other languages and control fields",()=>{
+  assert.equal(tenantSiteThemes.length,12);
   const a=normalizeTenantSiteContent({...content(),contactPhone:"۰۹۱۲-۱۲۳۴۵۶۷",locales:{fa:localized("نام برند","","",["نصب","نصب","فروش"])}});
   assert.deepEqual(a.locales.fa.services,["نصب","فروش"]);
   assert.equal(a.contactPhone,"09121234567");
@@ -533,6 +533,26 @@ test("Complete sample content is only visible in the demo; template choices leav
  assert.equal(brands.size,9);assert.equal(photos.size,27);assert.equal(navs.size,9);assert.equal(new Set(tenantSiteTemplates.map(t=>t.theme)).size,9);
 });
 
+
+test("Three user-supplied exact color palettes are available and assigned to distinct Persian demos",async()=>{
+ const {tenantDemoContent,renderTenantDemoHtml}=await import("../lib/tenant-site-demos.ts");
+ const expected=[["curtain","flamingo","#FAC7E1","#004AFD","#A5467C"],["designer","sand-mocha","#F0E5DB","#474329","#FC75B4"],["flooring","egyptian","#03203D","#639CC5","#EB2F33"]];
+ const luminance=hex=>{const values=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);return values[0]*0.2126+values[1]*0.7152+values[2]*0.0722;};
+ const contrast=(a,b)=>(Math.max(luminance(a),luminance(b))+.05)/(Math.min(luminance(a),luminance(b))+.05);
+ for(const [template,id,ground,accent,secondary] of expected){
+  const palette=tenantSiteThemes.find(p=>p.id===id);
+  assert.deepEqual([palette.colors.background,palette.colors.accent,palette.colors.secondary],[ground,accent,secondary]);
+  assert.ok(contrast(palette.colors.ink,palette.colors.background)>=4.5);
+  assert.ok(contrast(palette.colors.ink,palette.colors.panel)>=4.5);
+  assert.ok(contrast(palette.colors.accent,palette.colors.background)>=3);
+  assert.ok(contrast(palette.colors.accent,palette.colors.panel)>=3);
+  assert.equal(tenantDemoContent(template).theme,id);
+  const html=renderTenantDemoHtml(template);
+  for(const [name,value] of [["ground",ground],["accent",accent],["secondary",secondary]])assert.ok(html.includes("--"+name+":"+value));
+  assert.ok(html.includes("border-inline-end:5px solid var(--secondary)"));
+ }
+ for(const id of ["warm","studio","dark","neutral","blush","fuchsia","matcha","terracotta","black"])assert.ok(tenantSiteThemes.some(p=>p.id===id));
+});
 
 test("All palettes and effects persist per tenant, render the selected CSS colors, and do not seed example content",async()=>{
  const {db}=fixture();const {renderTenantDemoHtml}=await import("../lib/tenant-site-demos.ts");

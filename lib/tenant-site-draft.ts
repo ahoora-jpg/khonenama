@@ -7,9 +7,9 @@ export const tenantSiteEffects=[
 ] as const;
 export type TenantSiteEffect=typeof tenantSiteEffects[number]["id"];
 export const tenantSiteTemplates=[
- {id:"curtain",label:"پرده و دکور",description:"بوتیک روشن با عنوان مرکزی، سربرگ دو ردیف و تصاویر پارچه",theme:"warm",effect:"normal"},
- {id:"flooring",label:"کفپوش و قیمت",description:"کاتالوگ فنی رنگ آبی و فهرست قیمت ردیفی، استعلام سریع",theme:"studio",effect:"normal"},
- {id:"designer",label:"نمونه‌کار طراح",description:"پرتره معماری با تایپوگرافی تحریریه و گالری بلند",theme:"neutral",effect:"mosaic"},
+ {id:"curtain",label:"پرده و دکور",description:"بوتیک صورتی و آبی برقی با عنوان مرکزی، سربرگ دو ردیف و تصاویر پارچه",theme:"flamingo",effect:"normal"},
+ {id:"flooring",label:"کفپوش و قیمت",description:"کاتالوگ فنی سرمه‌ای، آبی سنگی و قرمز با فهرست قیمت ردیفی، استعلام سریع",theme:"egyptian",effect:"normal"},
+ {id:"designer",label:"نمونه‌کار طراح",description:"پرتره معماری با کرم شنی، سبز زیتونی و صورتی هندوانه‌ای، تایپوگرافی تحریریه و گالری بلند",theme:"sand-mocha",effect:"mosaic"},
  {id:"installer",label:"نصاب و خدمات",description:"طرح رنگ گرم با مسیر خدمات مرحله‌ای و تماس برجسته",theme:"terracotta",effect:"normal"},
  {id:"luxury",label:"گالری لوکس",description:"قاب سینمایی تمام‌عرض، فضای تیره و منوی مینیمال",theme:"dark",effect:"glass"},
  {id:"glass",label:"پرده و شیشه مایع",description:"قاب شیشه‌ای روی تصویر، معرفی آرام و منوی کپسولی",theme:"blush",effect:"glass"},
@@ -28,6 +28,9 @@ export const tenantSiteThemes = [
   { id: "matcha", label: "سبز ماچا", colors: { background: "#f0f3e7", ink: "#243528", accent: "#48663b", panel: "#fbfcf6" } },
   { id: "terracotta", label: "آجری و کرم", colors: { background: "#f6eadb", ink: "#38251b", accent: "#9b4724", panel: "#fff8ef" } },
   { id: "black", label: "مشکی لوکس", colors: { background: "#161615", ink: "#f6efe0", accent: "#e2c188", panel: "#272522" } },
+  { id: "flamingo", label: "صورتی فلامینگو، آلویی و آبی برقی", colors: { background: "#FAC7E1", ink: "#271528", accent: "#004AFD", panel: "#FFF1F8", secondary: "#A5467C" } },
+  { id: "sand-mocha", label: "شن ملایم، سبز موکا و صورتی هندوانه‌ای", colors: { background: "#F0E5DB", ink: "#292719", accent: "#474329", panel: "#FFF8F3", secondary: "#FC75B4" } },
+  { id: "egyptian", label: "آبی مصری، آبی سنگی و قرمز اسکارلت", colors: { background: "#03203D", ink: "#F2F7FC", accent: "#639CC5", panel: "#102943", secondary: "#EB2F33" } },
 ] as const;
 export type TenantSiteTheme = typeof tenantSiteThemes[number]["id"];
 export const tenantSiteLocales = ["fa"] as const;
