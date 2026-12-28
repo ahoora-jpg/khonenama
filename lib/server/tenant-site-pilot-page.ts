@@ -4,7 +4,7 @@ import type { TenantPilotInput } from "./tenant-site-publication";
 const headers = {
   "Cache-Control":"private, no-store, max-age=0",
   "X-Robots-Tag":"noindex, nofollow",
-  "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+  "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
   "X-Content-Type-Options":"nosniff",
   "Referrer-Policy":"no-referrer",
 };

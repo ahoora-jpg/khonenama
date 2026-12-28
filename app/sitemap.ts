@@ -1,3 +1,4 @@
+import {subscriptionWebsitePath,websiteIndustries} from "@/lib/subscription-website-seo";
 import { nationwideEditorialDate, nationwideGuideModifiedAt } from "@/lib/nationwide-editorial-dates";
 import { listServiceSitemapEntries } from "@/lib/server/service-sitemap";
 import type { MetadataRoute } from "next";
@@ -91,6 +92,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: business.planCode === "premium" ? 0.86 : 0.78,
   }));
 
-  return [...staticPages, ...guidePages, ...businessPages, ...nationalDiscoveryPages, ...await listServiceSitemapEntries()];
+  const subscriptionPages:MetadataRoute.Sitemap=[{url:baseUrl+subscriptionWebsitePath,changeFrequency:"monthly",priority:0.78},...websiteIndustries.map(industry=>({url:baseUrl+subscriptionWebsitePath+"/"+industry.slug,changeFrequency:"monthly" as const,priority:0.72}))];
+  return [...staticPages,...subscriptionPages, ...guidePages, ...businessPages, ...nationalDiscoveryPages, ...await listServiceSitemapEntries()];
 }
 

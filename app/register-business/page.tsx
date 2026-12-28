@@ -29,7 +29,7 @@ export default function RegisterBusinessPage() {
                 غرفه رایگان خودت را بساز و مشتریان خونه‌نما پیدایت کنند. اگر وب‌سایت مستقل می‌خواهی، می‌توانی به‌جای غرفه یا در کنار آن درخواست سایت اشتراکی ثبت کنی.
               </p>
             </div>
-            <a className="text-link-arrow" href="/for-business">درباره خونه نما برای کسب‌وکارها</a>
+            <div><a className="text-link-arrow" href="/for-business">درباره خونه نما برای کسب‌وکارها</a><br/><a className="text-link-arrow" href="/for-business/subscription-website">مشاهده نمونه‌های سایت اشتراکی</a></div>
           </div>
 
           <details className="glass-panel" style={{ padding: "1rem", marginBottom: "1rem" }}>

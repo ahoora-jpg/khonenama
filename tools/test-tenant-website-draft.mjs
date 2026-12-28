@@ -25,8 +25,8 @@ const fa=(name="کسب‌وکار الف")=>localized(name,"خدمات فارس�
 const en=(name="Business A")=>localized(name,"English services","English introduction",["Installation"]);
 const content=(name="Business A")=>({defaultLocale:"fa",locales:{fa:fa(name+" FA")},theme:"warm",template:"local",contactPhone:"09121234567",catalog:[],gallery:[]});
 const migration=(sqlite,name)=>sqlite.exec(readFileSync(new URL("../db/migrations/"+name,import.meta.url),"utf8"));
-test("Three fixed palettes, exact Persian-only content and rejection of other languages and control fields",()=>{
-  assert.equal(tenantSiteThemes.length,3);
+test("Eight fixed palettes, exact Persian-only content and rejection of other languages and control fields",()=>{
+  assert.equal(tenantSiteThemes.length,8);
   const a=normalizeTenantSiteContent({...content(),contactPhone:"۰۹۱۲-۱۲۳۴۵۶۷",locales:{fa:localized("نام برند","","",["نصب","نصب","فروش"])}});
   assert.deepEqual(a.locales.fa.services,["نصب","فروش"]);
   assert.equal(a.contactPhone,"09121234567");
@@ -496,8 +496,8 @@ test("Owner/operator HTTP lifecycle: verified revision, atomic pilot approval, t
  assert.equal(await resolve(db,{slug:"tenant-b",now}),null);
 });
 
-test("Six Persian templates render different document structures and preserve selected template in snapshot",()=>{
- assert.equal(tenantSiteTemplates.length,6);
+test("Nine Persian templates render different document structures and preserve selected template in snapshot",()=>{
+ assert.equal(tenantSiteTemplates.length,9);
  const base={...content(),gallery:[{id:"a".repeat(64),alt:"تصویر نمونه"}],catalog:[{...catalogInput(),updatedAt:"2026-12-26T08:00:00.000Z",priceUpdatedAt:"2026-12-26T08:00:00.000Z"}]};
  const bodies=tenantSiteTemplates.map(({id})=>{
   const stored=normalizeStoredTenantSiteContent({...base,template:id});assert.equal(stored.template,id);
@@ -507,7 +507,7 @@ test("Six Persian templates render different document structures and preserve se
   assert.match(html,/تصویر نمونه/);assert.match(html,/تومان/);
   return html.split("<main>")[1].split("</main>")[0];
  });
- assert.equal(new Set(bodies).size,6);
+ assert.equal(new Set(bodies).size,9);
  assert.equal(normalizeTenantSiteDraftInput({...tenantSiteDraftInput(base),template:"<script>"}),null);
  const {template,...old}=base;assert.equal(normalizeStoredTenantSiteContent(old).template,"local");assert.equal(normalizeTenantSiteDraftInput(tenantSiteDraftInput(old)),null);
  const preview=renderTenantSiteHtml(tenantSiteView({...base,template:"luxury"},"fa"),"",true,true);
@@ -529,5 +529,31 @@ test("Complete sample content is only visible in the demo; template choices leav
    const stored=normalizeTenantSiteDraftInput(tenantSiteDraftInput(blank)); const html=renderTenantSiteHtml(tenantSiteView(stored,"fa"),"");
    assert.doesNotMatch(html,/کسب‌وکار خیالی|\/images\/editorial\/|تماس واقعی فعال نیست/); assert.ok(!html.includes(sample.locales.fa.name));
  }
- assert.equal(brands.size,6);
+ assert.equal(brands.size,9);
+});
+
+
+test("All palettes persist per tenant, render the selected CSS colors, and do not seed example content",async()=>{
+ const {db}=fixture();const {renderTenantDemoHtml}=await import("../lib/tenant-site-demos.ts");
+ for(const template of ["glass","mosaic","glow"]){for(const palette of tenantSiteThemes){
+  const name="واقعی "+template;const owner={...defaultSiteContent(name),template,theme:palette.id};
+  await saveTenantSiteDraft(db,1,normalizeTenantSiteDraftInput(tenantSiteDraftInput(owner)));
+  const saved=(await read(db,1,defaultSiteContent("الف"))).content;
+  assert.equal(saved.theme,palette.id);assert.equal(saved.template,template);
+  const html=renderTenantSiteHtml(tenantSiteView(saved,"fa"),"tenant-a",true);
+  assert.ok(html.includes(palette.colors.background));assert.ok(html.includes(palette.colors.accent));
+  assert.doesNotMatch(html,/کسب‌وکار خیالی|\/images\/editorial\/|<img /);
+  assert.ok(renderTenantDemoHtml(template,palette.id).includes(palette.colors.background));
+  const other=(await read(db,2,defaultSiteContent("ب"))).content;assert.equal(other.theme,"warm");assert.equal(other.template,"local");
+ }}
+});
+test("Subscription marketing routes have distinct intent and copy; no tenant routes or pricing commitments",async()=>{
+ const {subscriptionWebsitePath,websiteIndustries,subscriptionWebsiteFaq}=await import("../lib/subscription-website-seo.ts");
+ assert.equal(subscriptionWebsitePath,"/for-business/subscription-website");
+ assert.equal(new Set(websiteIndustries.map(i=>i.slug)).size,websiteIndustries.length);
+ assert.equal(new Set(websiteIndustries.map(i=>i.title)).size,websiteIndustries.length);
+ for(const industry of websiteIndustries){assert.ok(industry.intro.length>100);assert.ok(industry.sections.every(s=>s.body.length>80));assert.equal(industry.faq.length,2);assert.ok(industry.templates.every(id=>tenantSiteTemplates.some(t=>t.id===id)));}
+ assert.ok(subscriptionWebsiteFaq.some(i=>i.q.includes("خرید سایت اشتراکی")&&i.a.includes("خیر")));
+ assert.match(readFileSync(new URL("../app/sitemap.ts",import.meta.url),"utf8"),/websiteIndustries\.map/);
+ assert.match(readFileSync(new URL("../components/Header.tsx",import.meta.url),"utf8"),/سایت اشتراکی و قالب‌ها/);
 });

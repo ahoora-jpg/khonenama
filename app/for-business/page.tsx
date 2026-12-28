@@ -123,6 +123,7 @@ export default function ForBusinessPage() {
                 ثبت رایگان غرفه <ArrowUpLeft size={17} />
               </a>
               <a className="pill-button" href="#nationwide">راهنمای ثبت غرفه در سراسر ایران</a>
+              <a className="pill-button" href="/for-business/subscription-website">سایت اشتراکی و نمونه قالب‌ها</a>
             </div>
             <div className="business-hero-proof">
               <span><ShieldCheck size={16} /> شروع رایگان</span>

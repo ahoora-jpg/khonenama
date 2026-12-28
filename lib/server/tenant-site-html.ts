@@ -2,7 +2,7 @@ import type { TenantSiteView } from "../tenant-site-draft";
 const escapes:Record<string,string>={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
 const escape=(value:string)=>value.replace(/[&<>"']/g,char=>escapes[char]||char);
 /** Standalone HTML: no Khonenama layout, directory data, tracking scripts or raw tenant markup. */
-export function renderTenantSiteHtml(view:TenantSiteView,slug:string,preview=false,sample=false,demoImages:readonly string[]=[]):string {
+export function renderTenantSiteHtml(view:TenantSiteView,slug:string,preview=false,sample=false,demoImages:readonly string[]=[],sampleHero?:{src:string;alt:string}):string {
   const {locale,dir,localized,colors,copy,contactPhone,template}=view;
   const demo=preview&&sample;
   const demoImage=(index:number)=>demo&&/^\/images\/editorial\/photo-[a-z0-9-]+\.webp$/.test(demoImages[index]??"")?demoImages[index]:null;
@@ -12,14 +12,17 @@ export function renderTenantSiteHtml(view:TenantSiteView,slug:string,preview=fal
   const gallery=view.gallery.length?`<section id="gallery" aria-labelledby="gallery-title"><h2 id="gallery-title">نمونه‌کارها و تصاویر</h2><ul class="cards">${view.gallery.map((image,index)=>`<li><figure>${photo(image,index)}<figcaption>${escape(image.alt)}</figcaption></figure></li>`).join("")}</ul></section>`:"";
   const contact=demo?`<section id="contact" aria-labelledby="contact-title"><h2 id="contact-title">${copy.contact}</h2><p>برای مشاوره، انتخاب محصول و هماهنگی سفارش با کسب‌وکار تماس بگیرید.</p><span class="call">نمونه نمایشی؛ تماس واقعی فعال نیست</span></section>`:contactPhone?`<section id="contact" aria-labelledby="contact-title"><h2 id="contact-title">${copy.contact}</h2>${preview?`<span class="call">${copy.call}: <bdi dir="ltr">${escape(contactPhone)}</bdi></span>`:`<a class="call" href="tel:${escape(contactPhone)}">${copy.call}: <bdi dir="ltr">${escape(contactPhone)}</bdi></a>`}</section>`:"";
   const navigation=`<nav aria-label="بخش‌های سایت"><a href="#about">${copy.introduction}</a>${services?`<a href="#services">${copy.services}</a>`:""}${catalog?`<a href="#catalog">${copy.catalog}</a>`:""}${gallery?`<a href="#gallery">تصاویر</a>`:""}${contact?`<a href="#contact">${copy.contact}</a>`:""}</nav>`;
-  const hero=view.gallery.length?(demo?demoImage(0):`${preview?"/api/me/business/website-media/":"/sites/"+escape(slug)+"/fa/media/"}${escape(view.gallery[0].id)}`):null;
-  const about=`<section id="about" class="${hero?"has-hero":""}"><div class="intro-copy"><small class="eyebrow">${escape(localized.name)}</small><h1>${escape(localized.headline||copy.headline)}</h1><p class="description">${escape(localized.description||copy.description)}</p>${demo?'<a class="call" href="#catalog">مشاهده محصولات و خدمات</a>':""}</div>${hero?`<img class="hero-photo" src="${escape(hero)}" alt="${escape(view.gallery[0].alt)}">`:""}</section>`;
+  const hero=view.gallery.length?(demo?(sampleHero&&/^\/images\/editorial\/photo-[a-z0-9-]+\.webp$/.test(sampleHero.src)?sampleHero.src:demoImage(0)):`${preview?"/api/me/business/website-media/":"/sites/"+escape(slug)+"/fa/media/"}${escape(view.gallery[0].id)}`):null;
+  const about=`<section id="about" class="${hero?"has-hero":""}"><div class="intro-copy"><small class="eyebrow">${escape(localized.name)}</small><h1>${escape(localized.headline||copy.headline)}</h1><p class="description">${escape(localized.description||copy.description)}</p>${demo?'<a class="call" href="#catalog">مشاهده محصولات و خدمات</a>':""}</div>${hero?`<img class="hero-photo" src="${escape(hero)}" alt="${escape(demo&&sampleHero?sampleHero.alt:view.gallery[0].alt)}">`:""}</section>`;
   const layout={
     curtain:`${about}${catalog}${gallery}${services}${contact}`,
     flooring:`<div class="side-intro">${about}${contact}</div>${catalog}${services}${gallery}`,
     designer:`${gallery}${about}${services}${catalog}${contact}`,
     installer:`<div class="side-intro">${about}${contact}</div>${services}${gallery}${catalog}`,
     luxury:`<div class="luxury-hero">${about}${gallery}</div>${catalog}${services}${contact}`,
+    glass:`${about}${gallery}${catalog}${services}${contact}`,
+    mosaic:`<div class="mosaic-front">${about}${gallery}</div>${services}${catalog}${contact}`,
+    glow:`<div class="glow-hero-shell">${about}${catalog}</div>${gallery}${services}${contact}`,
     local:`<div class="local-columns"><aside>${about}${contact}</aside><div>${services}${catalog}${gallery}</div></div>`,
   }[template]??"";
   return `<!doctype html><html lang="${locale}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escape(localized.name)} | ${escape(localized.headline)}</title><meta name="description" content="${escape(localized.description.slice(0,160))}"><style>
@@ -39,5 +42,48 @@ export function renderTenantSiteHtml(view:TenantSiteView,slug:string,preview=fal
   .cards li{border:0;box-shadow:0 4px 15px #0000000b}.cards img{object-fit:cover;aspect-ratio:4/3;max-height:24rem}.cards figcaption{font-size:.9rem}.call{text-decoration:none}
   .demo-note{background:${colors.accent};color:${template==="luxury"?"#24251d":"#fff"};padding:.35rem 1rem;text-align:center;font-size:.85rem}
   @media(max-width:680px){.has-hero,.template-designer #gallery .cards,.template-luxury #gallery .cards{display:grid;grid-template-columns:1fr}.template-designer #gallery .cards li:first-child img{height:220px}.hero-photo{max-height:280px}.template-luxury #about.has-hero{min-height:330px}.template-luxury #about .intro-copy{padding:3rem 1rem}}
+  /* Premium original templates: static rim highlights + small local backdrop blur.
+     No canvas, external JS, autoplay, or animated filters. The solid fallback is fully readable. */
+  :root{--surface:${colors.panel};--ink:${colors.ink};--ground:${colors.background};--accent:${colors.accent}}
+  :is(.template-glass,.template-mosaic,.template-glow) header{padding:1.3rem max(1.25rem,calc((100vw - 72rem)/2));border-bottom:1px solid color-mix(in srgb,var(--accent) 23%,transparent);box-shadow:none;background:var(--surface)}
+  :is(.template-glass,.template-mosaic,.template-glow) header nav a{padding:.35rem .2rem;transition:opacity 180ms ease}
+  :is(.template-glass,.template-mosaic,.template-glow) main{max-width:76rem;padding:clamp(1.1rem,3vw,2.4rem)}
+  :is(.template-glass,.template-mosaic,.template-glow) h1{font-size:clamp(2rem,4.8vw,4.25rem);letter-spacing:-.045em;line-height:1.28;margin-block:0 .9rem}
+  :is(.template-glass,.template-mosaic,.template-glow) .eyebrow{font-size:.9rem;letter-spacing:.015em}
+  :is(.template-glass,.template-mosaic,.template-glow) h2{margin-block:0 .9rem;font-weight:650;font-size:clamp(1.45rem,2.8vw,2.25rem);letter-spacing:-.035em}
+  :is(.template-glass,.template-mosaic,.template-glow) section{margin-block:clamp(2rem,5vw,4.25rem)}
+  :is(.template-glass,.template-mosaic,.template-glow) #about{margin-block-start:0}
+  :is(.template-glass,.template-mosaic,.template-glow) .cards{gap:1rem}
+  :is(.template-glass,.template-mosaic,.template-glow) .cards li{background:var(--surface);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:0 12px 30px #0000000a;border-radius:1.1rem;padding:1.2rem}
+  :is(.template-glass,.template-mosaic,.template-glow) #gallery li{padding:.5rem;overflow:hidden}
+  :is(.template-glass,.template-mosaic,.template-glow) #gallery img{border-radius:.8rem;object-fit:cover;max-height:none;transition:transform 240ms ease-out}
+  :is(.template-glass,.template-mosaic,.template-glow) #gallery figcaption{padding:.6rem .65rem;font-weight:550;margin:0}
+  :is(.template-glass,.template-mosaic,.template-glow) .call{position:relative;display:inline-flex;align-items:center;min-height:44px;background:var(--surface);color:var(--ink);border:2px solid var(--accent);border-radius:1rem;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent),0 0 24px color-mix(in srgb,var(--accent) 18%,transparent);transition:transform 180ms ease-out,opacity 180ms ease-out;padding:.7rem 1.15rem;line-height:1.5;overflow-wrap:anywhere;white-space:normal}
+  :is(.template-glass,.template-mosaic,.template-glow) .call::after{content:"";position:absolute;inset:-2px;border-radius:inherit;border:1px solid #ffffff85;pointer-events:none;opacity:0;box-shadow:0 0 18px var(--accent);transition:opacity 180ms ease-out}
+  @media(hover:hover) and (pointer:fine){:is(.template-glass,.template-mosaic,.template-glow) #gallery figure:hover img{transform:scale(1.025)}:is(.template-glass,.template-mosaic,.template-glow) a.call:hover{transform:translateY(-2px)}:is(.template-glass,.template-mosaic,.template-glow) a.call:hover::after{opacity:.9}:is(.template-glass,.template-mosaic,.template-glow) nav a:hover{opacity:.72}}
+  /* Liquid-glass inspired: translucent tinted panel, layered highlights and a refracted-looking rim; use one small static blur surface. */
+  .template-glass #about.has-hero{position:relative;display:flex;align-items:flex-end;min-height:520px;isolation:isolate;border-radius:1.8rem;overflow:hidden;padding:clamp(1rem,3vw,2rem);background:var(--surface)}
+  .template-glass #about .hero-photo{position:absolute;inset:0;width:100%;height:100%;max-height:none;border-radius:0;z-index:-1}
+  .template-glass #about .intro-copy{width:min(100%,520px);padding:clamp(1.4rem,3vw,2.3rem);background:var(--surface);border:1px solid #ffffff90;border-radius:1.35rem;box-shadow:inset 0 0 0 1px #ffffff70,inset 2px 3px 4px #ffffff80,0 12px 45px #00000022;position:relative;isolation:isolate;overflow:hidden}
+  .template-glass #about .intro-copy::before,.template-mosaic #about .intro-copy::before,.template-glow #about .intro-copy::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(125deg,#ffffff22,transparent 28%,transparent 72%,#ffffff18),radial-gradient(ellipse at 12% 0%,#ffffff4d,transparent 48%);z-index:-1}
+  @supports (backdrop-filter:blur(8px)){.template-glass #about .intro-copy{background:color-mix(in srgb,var(--surface) 84%,transparent);backdrop-filter:blur(8px) saturate(1.15)}}
+  .template-glass #gallery .cards{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+  .template-glass #gallery li:first-child{grid-column:span 2}.template-glass #gallery figure{height:100%;display:flex;flex-direction:column}.template-glass #gallery img{height:clamp(180px,23vw,300px);aspect-ratio:auto;flex:1 1 auto}
+  /* Mosaic: asymmetric split layout with large image feature and two compact visual tiles. */
+  .template-mosaic .mosaic-front{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:1.1rem;align-items:stretch}
+  .template-mosaic .mosaic-front #about{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:1rem;margin:0;border-radius:1.3rem;overflow:hidden;background:var(--surface);padding:1.3rem;border:1px solid color-mix(in srgb,var(--accent) 20%,transparent)}
+  .template-mosaic #about .intro-copy{position:relative;isolation:isolate;border-radius:1rem;padding:.7rem 1rem .9rem;border:1px solid color-mix(in srgb,var(--accent) 18%,transparent);box-shadow:0 8px 18px #00000009}
+  .template-mosaic #about h1{font-size:clamp(1.75rem,3.8vw,3.2rem)}.template-mosaic .hero-photo{height:240px;min-height:160px;max-height:300px;object-fit:cover}
+  .template-mosaic #gallery{margin:0}.template-mosaic #gallery .cards{grid-template-columns:1fr 1fr;grid-template-rows:auto auto;margin:0}.template-mosaic #gallery li:first-child{grid-column:1/-1}.template-mosaic #gallery li:first-child img{height:240px;aspect-ratio:auto}.template-mosaic #gallery li:not(:first-child) img{height:155px;aspect-ratio:auto}
+  /* Gallery glow: editorial full hero, luxurious accent, framed two-tier photography. */
+  .template-glow #about.has-hero{position:relative;isolation:isolate;overflow:hidden;min-height:500px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);background:var(--surface);padding:clamp(1rem,3.2vw,2.5rem);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:1.5rem;box-shadow:0 16px 70px color-mix(in srgb,var(--accent) 15%,transparent)}
+  .template-glow #about .intro-copy{position:relative;isolation:isolate;padding:1.2rem;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:1.1rem;box-shadow:inset 0 1px #ffffff38,0 10px 24px #00000012;overflow:hidden}
+  .template-glow #about .hero-photo{height:100%;max-height:440px;min-height:260px;object-fit:cover;border-radius:1.1rem;border:1px solid color-mix(in srgb,var(--accent) 42%,transparent)}
+  .template-glow #gallery .cards{display:grid;grid-template-columns:1.25fr 1fr 1fr}.template-glow #gallery img{height:230px;aspect-ratio:auto}
+  :is(.template-glass,.template-mosaic,.template-glow) #contact{padding:1.5rem;border-radius:1.3rem;background:var(--surface);border:1px solid color-mix(in srgb,var(--accent) 25%,transparent)}
+  .demo-note{background:var(--surface);color:var(--ink);border-bottom:1px solid color-mix(in srgb,var(--accent) 14%,transparent)}
+  @media(max-width:760px){.template-mosaic .mosaic-front,.template-glow #about.has-hero{grid-template-columns:1fr}.template-glow #about.has-hero{min-height:0}.template-glow #about .hero-photo{max-height:280px}.template-glass #about.has-hero{min-height:470px}.template-glass #gallery .cards,.template-glow #gallery .cards{grid-template-columns:1fr 1fr}.template-glow #gallery li:first-child{grid-column:1/-1}.template-glow #gallery img{height:180px}}
+  @media(max-width:420px){.template-glass #about.has-hero{min-height:450px;align-items:flex-end}.template-glass #about .intro-copy{padding:1.2rem}.template-glass #gallery .cards,.template-glow #gallery .cards{grid-template-columns:1fr}.template-glass #gallery li:first-child,.template-glow #gallery li:first-child{grid-column:auto}.template-glass #gallery img,.template-glow #gallery img{height:210px}.template-mosaic #gallery li:not(:first-child) img{height:125px}}
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}@media(prefers-reduced-transparency:reduce),(max-width:560px){.template-glass #about .intro-copy{background:var(--surface);backdrop-filter:none}}
   </style></head><body class="template-${template}">${demo?'<div class="demo-note">کسب‌وکار خیالی؛ تصاویر، قیمت‌ها و متن صرفاً جهت نمایش طراحی هستند.</div>':""}<header><strong>${escape(localized.name)}</strong>${navigation}</header><main>${layout}</main><footer><strong>${escape(localized.name)}</strong></footer></body></html>`;
 }

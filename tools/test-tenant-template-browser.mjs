@@ -17,15 +17,15 @@ try {
 import React,{useState} from "react";
 import {createRoot} from "react-dom/client";
 import Picker from "@/components/TenantSiteTemplatePicker";
-import {defaultSiteContent,tenantSiteTemplates} from "@/lib/tenant-site-draft";
-function Fixture(){const [content,setContent]=useState({...defaultSiteContent("فروشگاه نمونه آزمون"),locales:{fa:{name:"فروشگاه نمونه آزمون",headline:"محتوای اختصاصی آزمایشی",description:"داده ساختگی",services:["نصب"]}}});return <Picker content={content} disabled={false} onChange={template=>setContent(old=>({...old,template}))}/>;}
+import {defaultSiteContent,tenantSiteTemplates,tenantSiteThemes} from "@/lib/tenant-site-draft";
+function Fixture(){const [content,setContent]=useState({...defaultSiteContent("فروشگاه نمونه آزمون"),locales:{fa:{name:"فروشگاه نمونه آزمون",headline:"محتوای اختصاصی آزمایشی",description:"داده ساختگی",services:["نصب"]}}});return <Picker content={content} disabled={false} onChange={(template,theme)=>setContent(old=>({...old,template,theme}))}/>;}
 createRoot(document.getElementById("root")!).render(<Fixture/>);
 const wait=(ms=200)=>new Promise(r=>setTimeout(r,ms));
 function check(ok:boolean,label:string){if(!ok)throw Error(label);}
 async function until(predicate:()=>boolean){for(let i=0;i<50;i++){if(predicate())return;await wait(100);}throw Error("timeout waiting for preview");}
 function button(label:string){return [...document.querySelectorAll("button")].find(b=>b.textContent?.trim()===label)!;}
 (async()=>{try{
- await until(()=>document.querySelectorAll("article").length===6);
+ await until(()=>document.querySelectorAll("article").length===tenantSiteTemplates.length);
  let records=[];
  const frame=()=>document.querySelector<HTMLIFrameElement>('iframe[title="پیش‌نمایش خصوصی قالب"]')!;
  const initial=document.querySelector('article button[aria-pressed="true"]');
@@ -47,6 +47,13 @@ function button(label:string){return [...document.querySelectorAll("button")].fi
     records.push(option.id+":"+mode+":"+width+"/"+scroll);
    }
  }
+ // All three premium layouts accept every palette and keep demo preview separate from owner data.
+ for(const id of ["glass","mosaic","glow"]){
+  const index=tenantSiteTemplates.findIndex(t=>t.id===id);document.querySelectorAll("article button[aria-pressed]")[index].click();button("نمونه طراحی").click();
+  await until(()=>frame().contentDocument?.body?.classList.contains("template-"+id)===true&&frame().contentDocument?.querySelector(".demo-note")!==null);
+  for(const palette of tenantSiteThemes){button(palette.label).click();await until(()=>frame().contentDocument?.body?.classList.contains("template-"+id)===true&&frame().contentDocument?.querySelector("style")?.textContent?.includes("--ground:"+palette.colors.background)===true);}
+ }
+ button("دریافت این طرح و رنگ بدون محتوای نمونه").click();await until(()=>frame().contentDocument?.body?.textContent?.includes("محتوای اختصاصی آزمایشی")===true);check(frame().contentDocument!.querySelector("style")!.textContent!.includes("--ground:"+tenantSiteThemes.at(-1)!.colors.background),"palette selection not applied");
  button("اطلاعات خودم").click();await until(()=>frame().contentDocument?.body?.textContent?.includes("محتوای اختصاصی آزمایشی")===true);
  check(!frame().contentDocument!.body.textContent!.includes("کسب‌وکار خیالی")&&frame().contentDocument!.querySelectorAll("img").length===0,"sample leaked into tenant content");
  button("نمونه طراحی").click();document.querySelectorAll("article button[aria-pressed]")[2].click();button("نمونه طراحی").click();button(new URL(location.href).searchParams.get("view")==="desktop"?"دسکتاپ":"موبایل").click();
@@ -59,7 +66,7 @@ function button(label:string){return [...document.querySelectorAll("button")].fi
  server=createServer(async(req,res)=>{try{const pathname=new URL(req.url||"/","http://localhost").pathname;const path=pathname.startsWith("/images/")||pathname.startsWith("/fonts/")?join(root,"public",pathname):join(tmp,"dist",pathname==="/"?"/index.html":pathname);const data=await readFile(path);res.setHeader("Content-Type",path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":path.endsWith(".webp")?"image/webp":path.endsWith(".woff2")?"font/woff2":"text/html");res.end(data);}catch{res.statusCode=404;res.end();}});
  await new Promise(r=>server.listen(0,"127.0.0.1",r));
  const url="http://127.0.0.1:"+server.address().port;
- const args=["--headless","--no-sandbox","--disable-gpu","--disable-background-networking","--disable-dev-shm-usage","--window-size=1280,1000","--virtual-time-budget=18000"];
+ const args=["--headless","--no-sandbox","--disable-gpu","--disable-background-networking","--disable-dev-shm-usage","--window-size=1280,1000","--virtual-time-budget=35000"];
  const run=(extra,target=url)=>new Promise((resolve,reject)=>{const child=spawn(chrome,[...args,...extra,target]);let out="",err="";const timer=setTimeout(()=>{child.kill("SIGKILL");reject(Error("browser timeout"));},60000);child.stdout.on("data",d=>out+=d);child.stderr.on("data",d=>err+=d);child.on("error",reject);child.on("exit",code=>{clearTimeout(timer);code===0?resolve(out):reject(Error(err));});});
  const dom=await run(["--dump-dom"]);
  const result=dom.match(/<pre id="result">([^<]*)<\/pre>/)?.[1]||"missing";

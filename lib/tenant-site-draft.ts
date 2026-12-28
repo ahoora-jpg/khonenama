@@ -4,6 +4,9 @@ export const tenantSiteTemplates=[
  {id:"designer",label:"نمونه‌کار طراح",description:"گالری در ابتدای صفحه، معرفی و خدمات در ادامه",theme:"studio"},
  {id:"installer",label:"نصاب و خدمات",description:"تماس و خدمات در ابتدای صفحه، نمایش مراحل",theme:"warm"},
  {id:"luxury",label:"گالری لوکس",description:"معرفی بزرگ و تمام‌عرض، تصاویر برجسته",theme:"dark"},
+ {id:"glass",label:"پرده و شیشه مایع",description:"قاب شیشه‌ای روی تصویر، معرفی آرام و گالری نامتقارن",theme:"blush"},
+ {id:"mosaic",label:"موزاییک تصویری",description:"گالری بزرگ موزاییکی، متن مینیمال و قاب‌های شفاف",theme:"matcha"},
+ {id:"glow",label:"گالری نورانی",description:"چیدمان تمام‌عرض لوکس، تصاویر شاخص و دکمه نورانی",theme:"black"},
  {id:"local",label:"فروشگاه محلی",description:"صفحه معرفی ساده، تماس و اطلاعات در ستون راست",theme:"warm"},
 ] as const;
 export type TenantSiteTemplate=typeof tenantSiteTemplates[number]["id"];
@@ -11,6 +14,11 @@ export const tenantSiteThemes = [
   { id: "warm", label: "گرم و طبیعی", colors: { background: "#f8f2e9", ink: "#24251d", accent: "#34554a", panel: "#fff" } },
   { id: "studio", label: "مدرن و مینیمال", colors: { background: "#edf2f7", ink: "#182637", accent: "#244569", panel: "#fff" } },
   { id: "dark", label: "تیره و لوکس", colors: { background: "#1c2226", ink: "#f6f1e7", accent: "#e5bd80", panel: "#2b343a" } },
+  { id: "neutral", label: "خنثی و روشن", colors: { background: "#f6f3ef", ink: "#25231f", accent: "#6e563c", panel: "#ffffff" } },
+  { id: "blush", label: "صورتی ملایم", colors: { background: "#fff0f3", ink: "#39222b", accent: "#98465e", panel: "#fff8fa" } },
+  { id: "fuchsia", label: "سرخابی", colors: { background: "#ffeaf5", ink: "#3d1730", accent: "#a10e65", panel: "#fff7fb" } },
+  { id: "matcha", label: "سبز ماچا", colors: { background: "#f0f3e7", ink: "#243528", accent: "#48663b", panel: "#fbfcf6" } },
+  { id: "black", label: "مشکی لوکس", colors: { background: "#161615", ink: "#f6efe0", accent: "#e2c188", panel: "#272522" } },
 ] as const;
 export type TenantSiteTheme = typeof tenantSiteThemes[number]["id"];
 export const tenantSiteLocales = ["fa"] as const;
