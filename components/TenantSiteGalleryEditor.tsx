@@ -1,5 +1,5 @@
 "use client";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {MAX_TENANT_GALLERY_ITEMS,type TenantGalleryItem} from "@/lib/tenant-site-draft";
 const LIMIT=256*1024;
 async function prepareImage(file:File):Promise<Blob>{
@@ -20,6 +20,10 @@ async function prepareImage(file:File):Promise<Blob>{
 }
 export default function TenantSiteGalleryEditor({items,onChange,disabled}:{items:TenantGalleryItem[];onChange:(items:TenantGalleryItem[])=>void;disabled:boolean}){
   const [file,setFile]=useState<File|null>(null),[alt,setAlt]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+  const [library,setLibrary]=useState<{id:string}[]>([]);
+  async function loadLibrary(){try{const r=await fetch("/api/me/business/website-media",{cache:"no-store"}),d=await r.json();if(r.ok&&d.ok)setLibrary(d.images??[]);}catch{/* keep existing uploads */}}
+  useEffect(()=>{void loadLibrary()},[]);
+  async function removeUnused(id:string){if(!window.confirm("این تصویرِ استفاده‌نشده برای همیشه حذف شود؟"))return;setBusy(true);try{const r=await fetch("/api/me/business/website-media/"+id,{method:"DELETE"}),d=await r.json();if(!r.ok||!d.ok)throw Error();setMessage("تصویر استفاده‌نشده حذف شد.");await loadLibrary();}catch{setMessage("تصویر در نسخه ذخیره‌شده یا منتشرشده استفاده شده است و هنوز قابل حذف نیست.");}finally{setBusy(false);}}
   async function add(){
     if(!file||alt.trim().length<2||items.length>=MAX_TENANT_GALLERY_ITEMS)return;
     setBusy(true);setMessage("");
@@ -29,7 +33,7 @@ export default function TenantSiteGalleryEditor({items,onChange,disabled}:{items
       const result=await response.json();
       if(!response.ok||!result.ok||!result.image)throw Error("UPLOAD_FAILED");
       if(items.some(item=>item.id===result.image.id)){setMessage("این تصویر در فهرست هست.");return;}
-      onChange([...items,result.image]);setAlt("");setFile(null);setMessage("تصویر خصوصی اضافه شد؛ پیش‌نویس را ذخیره کنید.");
+      onChange([...items,result.image]);await loadLibrary();setAlt("");setFile(null);setMessage("تصویر خصوصی اضافه شد؛ پیش‌نویس را ذخیره کنید.");
     }catch{setMessage("تصویر اضافه نشد. اندازه و نوع تصویر، توضیح و ظرفیت تصاویر را بررسی کنید.");}
     finally{setBusy(false);}
   }
@@ -45,6 +49,7 @@ export default function TenantSiteGalleryEditor({items,onChange,disabled}:{items
       <label className="form-row"><span>توضیح تصویر {index+1}</span><input maxLength={160} value={item.alt} onChange={event=>onChange(items.map(row=>row.id===item.id?{...row,alt:event.target.value}:row))}/></label>
       <button type="button" className="pill-button" onClick={()=>onChange(items.filter(row=>row.id!==item.id))}>حذف از پیش‌نویس</button>
     </div>)}
-    <small>حذف از پیش‌نویس، تصویرِ قبلاً تأییدشده را تغییر نمی‌دهد. ظرفیت آزمایشی ذخیره ۲۴ تصویر متفاوت است.</small>
+    <details><summary>تصاویر قبلی من</summary>{library.filter(image=>!items.some(item=>item.id===image.id)).map(image=><div key={image.id}><img src={"/api/me/business/website-media/"+image.id} alt="تصویر قبلی" loading="lazy" width={80} height={80}/><button type="button" className="pill-button" disabled={items.length>=MAX_TENANT_GALLERY_ITEMS||alt.trim().length<2} onClick={()=>{onChange([...items,{id:image.id,alt:alt.trim()}]);setAlt("");}}>استفاده از تصویر قبلی با توضیح واردشده</button><button type="button" className="pill-button" onClick={()=>void removeUnused(image.id)}>حذف از فضای سایت</button></div>)}</details>
+    <small>حذف از پیش‌نویس، تصویرِ قبلاً تأییدشده را تغییر نمی‌دهد. ظرفیت اولیه ذخیره ۲۴ تصویر متفاوت است.</small>
   </fieldset>;
 }

@@ -9,7 +9,7 @@ import { readTenantSiteDraft, saveTenantSiteDraft,saveTenantSiteDraftVersion } f
 import { saveTenantPresence } from "../lib/server/tenant-presence.ts";
 import { resolveTenantSitePublication,resolveTenantSitePublicationScope,consumeTenantTraffic } from "../lib/server/tenant-site-publication.ts";
 import { renderTenantSiteHtml } from "../lib/server/tenant-site-html.ts";
-import { validTenantImage,saveTenantImage,readTenantImage,ownsTenantGallery,tenantImageResponse,tenantPrivateImageResponse,tenantPrivateUploadResponse,canonicalTenantImage,MAX_IMAGE_BYTES } from "../lib/server/tenant-site-media.ts";
+import { validTenantImage,saveTenantImage,readTenantImage,ownsTenantGallery,tenantImageResponse,tenantPrivateImageResponse,tenantPrivateUploadResponse,tenantPrivateMediaLibrary,canonicalTenantImage,MAX_IMAGE_BYTES } from "../lib/server/tenant-site-media.ts";
 import { tenantPublicImageResponse } from "../lib/server/tenant-site-public-media.ts";
 import { tenantSitePilotResponse } from "../lib/server/tenant-site-pilot-page.ts";
 import { prepareTenantSiteReview, confirmTenantSiteOwner, reviewTenantSiteProposal, withdrawTenantSiteProposal, revokeTenantSiteCandidate } from "../lib/server/tenant-site-review.ts";
@@ -716,4 +716,29 @@ test("Separate website payment: explicit flag and tariff, exact approved reserva
  assert.equal(await resolve(db,{now:new Date(now.getTime()+61*86400000),billingRequired:true}),null);
  assert.equal((await owner(1,{action:"revoke"})).status,200);
  assert.equal(await resolve(db,{now,billingRequired:true}),null);
+});
+
+test("Uploaded owner logo and product pictures never accept external or another tenant's references; unused bytes can be removed safely",async()=>{
+ const {db,sqlite}=fixture();for(const m of ["0028_tenant_website_drafts.sql","0029_tenant_website_publications.sql","0030_tenant_website_media.sql","0031_tenant_website_lifecycle.sql"])migration(sqlite,m);
+ const a=await saveTenantImage(db,1,png(110),"image/png"),b=await saveTenantImage(db,1,png(120),"image/png"),foreign=await saveTenantImage(db,2,png(130),"image/png");
+ const site={...content(),logoId:a,catalog:[{...catalogInput("پرده"),imageId:a}],gallery:[{id:a,alt:"لوگو و محصول"}]};
+ assert.ok(normalizeTenantSiteDraftInput(site));
+ assert.equal(normalizeTenantSiteDraftInput({...site,logoId:foreign}),null);
+ assert.equal(normalizeTenantSiteDraftInput({...site,catalog:[{...site.catalog[0],imageId:foreign}]}),null);
+ assert.equal(normalizeTenantSiteDraftInput({...site,logoId:"https://other.invalid/image"}),null);
+ const stamped=stampTenantCatalog(normalizeTenantSiteDraftInput(site),content(),new Date().toISOString());
+ const draft=await saveTenantSiteDraftVersion(db,1,stamped,null);
+ assert.ok(draft);assert.match(renderTenantSiteHtml(tenantSiteView(stamped,"fa"),"tenant-a"),/tenant-brand-logo.*\/sites\/tenant-a\/fa\/media\//);
+ assert.match(renderTenantSiteHtml(tenantSiteView(stamped,"fa"),"tenant-a"),/catalog-picture/);
+ const req=(id,method="DELETE")=>new Request("https://khonenama.ir/api/me/business/website-media/"+id,{method});
+ const library=(owner,id,method)=>tenantPrivateMediaLibrary(req(id,method),async()=>owner?{db,businessId:owner}:null,id);
+ assert.equal((await library(null,b)).status,403);
+ assert.equal((await library(2,b)).status,409);
+ assert.equal((await library(1,a)).status,409);
+ assert.equal((await library(1,b)).status,200);
+ assert.equal(await readTenantImage(db,1,b),null);assert.ok(await readTenantImage(db,2,foreign));
+ assert.equal((await library(1,"","GET")).status,200);
+ const erased={...site,gallery:[{id:b,alt:"پاک شده"}],logoId:b,catalog:[{...site.catalog[0],imageId:b}]};
+ const missing=stampTenantCatalog(normalizeTenantSiteDraftInput(erased),stamped,new Date().toISOString());
+ assert.equal(await saveTenantSiteDraftVersion(db,1,missing,draft.updatedAt),null);
 });

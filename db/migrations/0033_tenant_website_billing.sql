@@ -31,6 +31,6 @@ BEGIN
  ON CONFLICT(business_id) DO UPDATE SET
  paid_until=strftime('%Y-%m-%dT%H:%M:%fZ',CASE WHEN julianday(tenant_website_entitlements.paid_until)>julianday(NEW.verified_at) THEN tenant_website_entitlements.paid_until ELSE NEW.verified_at END,'+'||NEW.duration_days||' days'),
  updated_at=NEW.verified_at,last_order_id=NEW.id;
- UPDATE tenant_website_publications SET starts_at=CASE WHEN OLD.verified_at IS NULL AND (SELECT last_order_id FROM tenant_website_entitlements WHERE business_id=NEW.business_id)=NEW.id AND NOT EXISTS(SELECT 1 FROM tenant_website_orders WHERE business_id=NEW.business_id AND status=\x27verified\x27 AND id!=NEW.id) THEN NEW.verified_at ELSE starts_at END,expires_at=(SELECT paid_until FROM tenant_website_entitlements WHERE business_id=NEW.business_id)
+ UPDATE tenant_website_publications SET starts_at=CASE WHEN OLD.verified_at IS NULL AND (SELECT last_order_id FROM tenant_website_entitlements WHERE business_id=NEW.business_id)=NEW.id AND NOT EXISTS(SELECT 1 FROM tenant_website_orders WHERE business_id=NEW.business_id AND status='verified' AND id!=NEW.id) THEN NEW.verified_at ELSE starts_at END,expires_at=(SELECT paid_until FROM tenant_website_entitlements WHERE business_id=NEW.business_id)
  WHERE business_id=NEW.business_id AND slug=NEW.slug AND revoked_at IS NULL AND entitlement_status='pilot_active';
 END;

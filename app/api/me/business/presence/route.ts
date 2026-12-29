@@ -12,6 +12,8 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   const owned = await getOwnedBusiness(request);
   if (!owned) return reply({ ok: false, error: "UNAUTHENTICATED" }, 401);
+  const member=await owned.db.prepare("SELECT 1 AS allowed FROM business_members WHERE user_id=? AND business_id=? AND role='owner' AND status='active' LIMIT 1").bind(owned.session.user_id,owned.business.id).first();
+  if(!member?.allowed)return reply({ok:false,error:"OWNER_REQUIRED"},403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return reply({ ok: false, error: "INVALID_REQUEST" }, 400);
   const reader = request.body?.getReader();
   if (!reader) return reply({ ok: false, error: "INVALID_REQUEST" }, 400);

@@ -155,3 +155,22 @@ export async function tenantPrivateUploadResponse(request:Request,resolveOwner:(
     return reply({ok:true,image:{id,alt:valid[0].alt}});
   }catch{return reply({ok:false,error:"UPLOAD_FAILED"},400);}
 }
+
+/** A customer may remove an unused upload. Never delete bytes needed by any
+ * durable draft, review or public snapshot. The SQL decision is atomic. */
+export async function tenantPrivateMediaLibrary(request:Request,resolveOwner:(request:Request)=>Promise<PrivateImageOwner|null>,id?:unknown):Promise<Response>{
+  const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
+  try{
+    const owner=await resolveOwner(request);if(!owner)return reply({ok:false,error:"OWNER_REQUIRED"},403);
+    const {db,businessId}=owner;const storeDb=db as any;
+    if(request.method==="GET"){
+      const rows=await storeDb.prepare("SELECT id,created_at FROM tenant_website_media WHERE business_id=? ORDER BY created_at DESC LIMIT 24").bind(businessId).all();
+      return reply({ok:true,images:rows.results??[]});
+    }
+    if(request.method!=="DELETE"||!idValid(id))return reply({ok:false,error:"INVALID_IMAGE"},400);
+    const referenced=(table:string,column:string)=>"NOT EXISTS(SELECT 1 FROM "+table+" t,json_each(t."+column+",'$.gallery') j WHERE t.business_id=? AND json_extract(j.value,'$.id')=?)";
+    const result=await storeDb.prepare("DELETE FROM tenant_website_media WHERE business_id=? AND id=? AND "+referenced("tenant_website_drafts","content_json")+" AND "+referenced("tenant_website_reviews","snapshot_json")+" AND "+referenced("tenant_website_publications","snapshot_json")).bind(businessId,id,businessId,id,businessId,id,businessId,id).run();
+    if(Number(result?.meta?.changes??result?.changes)!==1)return reply({ok:false,error:"IMAGE_REFERENCED_OR_UNAVAILABLE"},409);
+    return reply({ok:true});
+  }catch{return reply({ok:false,error:"MEDIA_UNAVAILABLE"},503);}
+}

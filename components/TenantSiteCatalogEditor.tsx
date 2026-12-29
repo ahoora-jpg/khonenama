@@ -1,7 +1,7 @@
 "use client";
-import { MAX_TENANT_CATALOG_ITEMS, type TenantCatalogItem, type TenantCatalogLocale, type TenantCatalogPrice } from "@/lib/tenant-site-draft";
+import { MAX_TENANT_CATALOG_ITEMS, type TenantCatalogItem, type TenantCatalogLocale, type TenantCatalogPrice, type TenantGalleryItem } from "@/lib/tenant-site-draft";
 const empty=():TenantCatalogLocale=>({title:"",description:"",unit:""});
-export default function TenantSiteCatalogEditor({items,onChange,disabled}:{items:TenantCatalogItem[];onChange:(items:TenantCatalogItem[])=>void;disabled:boolean}){
+export default function TenantSiteCatalogEditor({items,onChange,disabled,images=[]}:{images?:TenantGalleryItem[];items:TenantCatalogItem[];onChange:(items:TenantCatalogItem[])=>void;disabled:boolean}){
   function replace(id:string,item:TenantCatalogItem){onChange(items.map(row=>row.id===id?item:row));}
   function add(){
     if(items.length>=MAX_TENANT_CATALOG_ITEMS)return;
@@ -24,6 +24,7 @@ export default function TenantSiteCatalogEditor({items,onChange,disabled}:{items
       <label className="form-row"><span>نام محصول یا خدمت</span><input dir="rtl" lang="fa" maxLength={80} value={item.locales.fa.title} onChange={event=>updateText(item,"title",event.target.value)}/></label>
       <label className="form-row"><span>توضیحات کوتاه</span><textarea rows={2} dir="rtl" lang="fa" maxLength={200} value={item.locales.fa.description} onChange={event=>updateText(item,"description",event.target.value)}/></label>
       <label className="form-row"><span>واحد {item.price.mode==="fixed"?"قیمت (لازم)":"(اختیاری)"}</span><input dir="rtl" lang="fa" maxLength={30} value={item.locales.fa.unit} placeholder="مثلاً هر متر مربع" onChange={event=>updateText(item,"unit",event.target.value)}/></label>
+      <label className="form-row"><span>تصویر محصول یا خدمت</span><select value={item.imageId??""} onChange={event=>{const {imageId:_,...rest}=item;replace(item.id,event.target.value?{...rest,imageId:event.target.value}:rest)}}><option value="">بدون تصویر</option>{images.map(image=><option key={image.id} value={image.id}>{image.alt}</option>)}</select></label>
       {item.priceUpdatedAt&&<p><small>آخرین قیمت ذخیره‌شده: <time dateTime={item.priceUpdatedAt}>{new Date(item.priceUpdatedAt).toLocaleString("fa-IR",{timeZone:"UTC"})} UTC</time></small></p>}
       <button type="button" className="pill-button" onClick={()=>onChange(items.filter(row=>row.id!==item.id))}>حذف از پیش‌نویس</button>
     </section>)}

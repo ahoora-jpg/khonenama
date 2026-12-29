@@ -75,8 +75,9 @@ export default function TenantSiteDraftEditor() {
           {address?<><p>نشانی پیشنهادی، هنوز فعال نیست: <bdi dir="ltr" style={{overflowWrap:"anywhere"}}>{address}</bdi></p><button type="button" className="pill-button" onClick={()=>void copyAddress(false)}>کپی لینک</button> <button type="button" className="pill-button" disabled={!form.locales.fa.name.trim()} onClick={()=>void copyAddress(true)}>کپی نام و لینک سایت</button></>:<p>نامی کوتاه و مجاز انتخاب کنید؛ تخصیص فقط پس از بررسی یکتا بودن و تأیید انجام می‌شود.</p>}
       </fieldset>
       <TenantSiteTemplatePicker content={content} onChange={(template,theme,effect)=>setForm(old=>old?({...old,template,theme,effect}):old)} disabled={busy}/>
-      <TenantSiteGalleryEditor items={form.gallery} onChange={items=>update("gallery",items)} disabled={busy}/>
-      <TenantSiteCatalogEditor items={form.catalog} onChange={items=>update("catalog",items)} disabled={busy}/>
+      <TenantSiteGalleryEditor items={form.gallery} onChange={items=>setForm(old=>{if(!old)return old;const ids=new Set(items.map(image=>image.id));const {logoId,...rest}=old;return {...rest,...(logoId&&ids.has(logoId)?{logoId}:{}),gallery:items,catalog:old.catalog.map(item=>{const {imageId,...entry}=item;return imageId&&ids.has(imageId)?{...entry,imageId}:entry;})};})} disabled={busy}/>
+      <label className="form-row"><span>لوگوی کسب‌وکار (از تصاویر خودتان)</span><select value={form.logoId??""} onChange={e=>setForm(old=>{if(!old)return old;const {logoId:_,...rest}=old;return e.target.value?{...rest,logoId:e.target.value}:rest;})}><option value="">بدون لوگو</option>{form.gallery.map(image=><option key={image.id} value={image.id}>{image.alt}</option>)}</select></label>
+      <TenantSiteCatalogEditor items={form.catalog} images={form.gallery} onChange={items=>update("catalog",items)} disabled={busy}/>
       <fieldset disabled={busy}>
         <legend>ظاهر و تماس</legend>
         <label className="form-row"><span>شماره تماس برای نمایش عمومی بعد از انتشار (اختیاری)</span><input dir="ltr" inputMode="tel" value={form.contactPhone} maxLength={25} onChange={e=>update("contactPhone",e.target.value)}/></label>

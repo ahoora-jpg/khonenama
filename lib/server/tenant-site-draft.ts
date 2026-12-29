@@ -27,9 +27,12 @@ export async function saveTenantSiteDraftVersion(db:any,businessId:number,conten
   if(!validId(businessId))throw Error("INVALID_BUSINESS");
   const updatedAt=new Date(Math.max(Date.now(),expected?Date.parse(expected)+1:0)).toISOString();
   const raw=JSON.stringify(content);
-  const statement=expected===null
+  const mediaGuard="NOT EXISTS(SELECT 1 FROM json_each(?,'$.gallery') j WHERE NOT EXISTS(SELECT 1 FROM tenant_website_media m WHERE m.business_id=? AND m.id=json_extract(j.value,'$.id')))";
+  const statement=content.gallery.length?(expected===null
+    ? db.prepare("INSERT OR IGNORE INTO tenant_website_drafts(business_id,content_json,updated_at) SELECT ?,?,? WHERE "+mediaGuard).bind(businessId,raw,updatedAt,raw,businessId)
+    : db.prepare("UPDATE tenant_website_drafts SET content_json=?,updated_at=? WHERE business_id=? AND updated_at=? AND "+mediaGuard).bind(raw,updatedAt,businessId,expected,raw,businessId)):(expected===null
     ? db.prepare("INSERT OR IGNORE INTO tenant_website_drafts(business_id,content_json,updated_at) VALUES(?,?,?)").bind(businessId,raw,updatedAt)
-    : db.prepare("UPDATE tenant_website_drafts SET content_json=?,updated_at=? WHERE business_id=? AND updated_at=?").bind(raw,updatedAt,businessId,expected);
+    : db.prepare("UPDATE tenant_website_drafts SET content_json=?,updated_at=? WHERE business_id=? AND updated_at=?").bind(raw,updatedAt,businessId,expected));
   const result=await statement.run();
   return Number(result?.meta?.changes??result?.changes)===1?{content,updatedAt}:null;
 }
