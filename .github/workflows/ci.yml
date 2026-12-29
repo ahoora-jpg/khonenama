@@ -47,6 +47,8 @@ jobs:
           name: khonenama-template-fixture-preview
           path: template-preview-artifacts/*.png
           if-no-files-found: error
+      - name: Read-only public gallery browser QA
+        run: node tools/test-subscription-gallery-browser.mjs
       - name: National editorial decision routes
         run: node --test tools/test-home-project-checks.mjs
       - run: npm run check:vinext

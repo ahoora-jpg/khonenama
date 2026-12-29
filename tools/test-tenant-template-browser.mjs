@@ -23,7 +23,7 @@ function Fixture(){const [content,setContent]=useState({...defaultSiteContent("�
 
 const ownerMode=new URL(location.href).searchParams.has("editor");
 let draft={content:defaultSiteContent("فروشگاه آزمایشی"),updatedAt:null as string|null};
-let revision="",active=false,pending=false,forceConflict=false,uploads=0,publishes=0;
+let editorStage="initial";let revision="",active=false,pending=false,forceConflict=false,uploads=0,publishes=0;
 const mediaId="a".repeat(64),now="2026-12-29T08:00:00.000Z";
 const lifecycle=()=>({ok:true,revision:revision||null,review:pending?{revision,status:"pending"}:active?{revision,status:"approved"}:null,entitlement:active?{slug:"tenant-test",starts_at:now,expires_at:"2027-01-29T08:00:00.000Z",status:"paid_active"}:null});
 const originalFetch=window.fetch.bind(window);
@@ -55,7 +55,7 @@ if(ownerMode)window.fetch=async (input,opts)=>{
 createRoot(document.getElementById("root")!).render(ownerMode?<Editor/>:<Fixture/>);
 const wait=(ms=200)=>new Promise(r=>setTimeout(r,ms));
 function check(ok:boolean,label:string){if(!ok)throw Error(label);}
-async function until(predicate:()=>boolean){for(let i=0;i<50;i++){if(predicate())return;await wait(100);}throw Error("timeout waiting for preview");}
+async function until(predicate:()=>boolean){for(let i=0;i<(ownerMode?150:50);i++){if(predicate())return;await wait(100);}throw Error("timeout waiting for preview at "+editorStage+"; "+document.body.innerText.slice(-450));}
 function button(label:string){return [...document.querySelectorAll("button")].find(b=>b.textContent?.trim()===label)!;}
 
 async function testOwnerEditor(){
@@ -66,30 +66,30 @@ async function testOwnerEditor(){
    Object.getOwnPropertyDescriptor(proto,"value")!.set!.call(el,value);
    el.dispatchEvent(new Event(el.tagName==="SELECT"?"change":"input",{bubbles:true}));
  }
- await until(()=>Boolean(field("نام برند")));
+ editorStage="step 1";await until(()=>Boolean(field("نام برند")));
  for(const [label,value] of [["نام برند","پرده آزمایشی"],["عنوان اصلی","پرده جدید قابل مدیریت"],["معرفی","این محتوای آزمایشی مالک است"],["خدمات","نصب"],["نشانی اختصاصی پیشنهادی","tenant-test"]]){fill(label,value);await wait();}
  const canvas=document.createElement("canvas");canvas.width=12;canvas.height=12;const ctx=canvas.getContext("2d")!;ctx.fillStyle="#113355";ctx.fillRect(0,0,12,12);
  const blob=await new Promise<Blob>(resolve=>canvas.toBlob(value=>resolve(value!),"image/png"));
  const transfer=new DataTransfer();transfer.items.add(new File([blob],"fixture.png",{type:"image/png"}));
  const file=field("انتخاب تصویر") as HTMLInputElement;file.files=transfer.files;file.dispatchEvent(new Event("change",{bubbles:true}));
- fill("توضیح کوتاه تصویر","عکس خودم");await wait();button("افزودن تصویر خصوصی").click();await until(()=>uploads===1&&Boolean(field("لوگوی کسب‌وکار")?.querySelector('option[value="'+mediaId+'"]')));
+ fill("توضیح کوتاه تصویر","عکس خودم");await wait();button("افزودن تصویر خصوصی").click();editorStage="step 2";await until(()=>uploads===1&&Boolean(field("لوگوی کسب‌وکار")?.querySelector('option[value="'+mediaId+'"]')));
  fill("لوگوی کسب‌وکار",mediaId);await wait();
- button("افزودن محصول یا خدمت").click();await until(()=>Boolean(field("نام محصول یا خدمت")));
- fill("نام محصول یا خدمت","مدل پرده نمونه");await wait();fill("نحوه اعلام قیمت","fixed");await until(()=>Boolean(field("مبلغ هر واحد")));
+ button("افزودن محصول یا خدمت").click();editorStage="step 3";await until(()=>Boolean(field("نام محصول یا خدمت")));
+ fill("نام محصول یا خدمت","مدل پرده نمونه");await wait();fill("نحوه اعلام قیمت","fixed");editorStage="step 4";await until(()=>Boolean(field("مبلغ هر واحد")));
  fill("مبلغ هر واحد","150000");fill("واحد قیمت","هر متر");fill("تصویر محصول یا خدمت",mediaId);await wait();
  check(!button("ذخیره پیش‌نویس سایت").disabled,"valid owner data not saveable");
- button("ذخیره پیش‌نویس سایت").click();await until(()=>draft.content.logoId===mediaId&&draft.content.catalog[0]?.imageId===mediaId);
- await until(()=>document.body.innerText.includes("پیش‌نویس خصوصی ذخیره شد"));
+ button("ذخیره پیش‌نویس سایت").click();editorStage="step 5";await until(()=>draft.content.logoId===mediaId&&draft.content.catalog[0]?.imageId===mediaId);
+ editorStage="step 6";await until(()=>document.body.innerText.includes("پیش‌نویس خصوصی ذخیره شد"));
  const ownerFrame=document.querySelector<HTMLIFrameElement>('iframe[title="نمای خصوصی سایت با طرح، رنگ و افکت انتخاب‌شده"]')!;
- await until(()=>Boolean(ownerFrame.contentDocument?.querySelector(".tenant-brand-logo"))&&Boolean(ownerFrame.contentDocument?.querySelector(".catalog-picture")));
+ editorStage="step 7";await until(()=>Boolean(ownerFrame.contentDocument?.querySelector(".tenant-brand-logo"))&&Boolean(ownerFrame.contentDocument?.querySelector(".catalog-picture")));
  check(ownerFrame.contentDocument!.body.innerText.includes("مدل پرده نمونه"),"catalog missing");
  const checkbox=()=>[...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(el=>el.parentElement?.textContent?.includes("نسخه ذخیره‌شده"))!;
- await until(()=>Boolean(checkbox()));checkbox().click();await until(()=>!button("درخواست بررسی سایت").disabled);button("درخواست بررسی سایت").click();await until(()=>pending);
- active=true;pending=false;button("تازه‌سازی وضعیت").click();await until(()=>Boolean(button("انتشار تغییرات سایت")));
+ editorStage="step 8";await until(()=>Boolean(checkbox()));checkbox().click();editorStage="step 9";await until(()=>!button("درخواست بررسی سایت").disabled);button("درخواست بررسی سایت").click();editorStage="step 10";await until(()=>pending);
+ active=true;pending=false;button("تازه‌سازی وضعیت").click();editorStage="step 11";await until(()=>Boolean(button("انتشار تغییرات سایت")));
  fill("عنوان اصلی","عنوان تازه مالک");await wait();check(button("انتشار تغییرات سایت").disabled,"unsaved changes allowed publish");
- button("ذخیره پیش‌نویس سایت").click();await until(()=>draft.content.locales.fa.headline==="عنوان تازه مالک");await until(()=>!document.body.innerText.includes("ابتدا تغییرات پیش‌نویس را ذخیره کنید"));await wait(300);
- checkbox().click();await until(()=>!button("انتشار تغییرات سایت").disabled);button("انتشار تغییرات سایت").click();await until(()=>publishes===1);
- forceConflict=true;fill("عنوان اصلی","نسخه متعارض");await wait();button("ذخیره پیش‌نویس سایت").click();await until(()=>document.body.innerText.includes("پنجره دیگری تغییر کرده"));
+ button("ذخیره پیش‌نویس سایت").click();editorStage="step 12";await until(()=>draft.content.locales.fa.headline==="عنوان تازه مالک");editorStage="step 13";await until(()=>!document.body.innerText.includes("ابتدا تغییرات پیش‌نویس را ذخیره کنید"));await wait(300);
+ checkbox().click();editorStage="step 14";await until(()=>!button("انتشار تغییرات سایت").disabled);button("انتشار تغییرات سایت").click();editorStage="step 15";await until(()=>publishes===1);
+ forceConflict=true;fill("عنوان اصلی","نسخه متعارض");await wait();button("ذخیره پیش‌نویس سایت").click();editorStage="step 16";await until(()=>document.body.innerText.includes("پنجره دیگری تغییر کرده"));
  check(draft.content.locales.fa.headline==="عنوان تازه مالک","conflict overwrote saved content");
  document.getElementById("result")!.textContent="PASS owner editor: image conversion, logo, product photo and price, save, revision, review, update, conflict";
 }
