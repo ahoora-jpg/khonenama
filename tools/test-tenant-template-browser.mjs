@@ -152,7 +152,7 @@ async function testOwnerEditor(){
  // File decoding/canvas conversion uses native Chromium tasks, so unlike
  // CSS viewport fixtures, this workflow uses real time rather than accelerated virtual time.
  async function runOwner(){
-  const target=url+"?editor=1",profile=join(tmp,"owner-profile");
+  const target=new URL("/?editor=1",url).href,profile=join(tmp,"owner-profile");
   const child=spawn(chrome,[...args.filter(x=>!x.startsWith("--virtual-time-budget")),"--remote-debugging-port=0","--no-first-run","--user-data-dir="+profile,target]);
   let ws;
   const delay=ms=>new Promise(r=>setTimeout(r,ms));
