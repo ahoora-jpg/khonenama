@@ -84,7 +84,7 @@ async function testOwnerEditor(){
  editorStage="step 7";await until(()=>Boolean(ownerFrame.contentDocument?.querySelector(".tenant-brand-logo"))&&Boolean(ownerFrame.contentDocument?.querySelector(".catalog-picture")));
  check(ownerFrame.contentDocument!.body.innerText.includes("مدل پرده نمونه"),"catalog missing");
  const checkbox=()=>[...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(el=>el.parentElement?.textContent?.includes("نسخه ذخیره‌شده"))!;
- editorStage="step 8";await until(()=>Boolean(checkbox()));checkbox().click();editorStage="step 9";await until(()=>!button("درخواست بررسی سایت").disabled);button("درخواست بررسی سایت").click();editorStage="step 10";await until(()=>pending);
+ editorStage="step 8";await until(()=>Boolean(checkbox()));checkbox().click();editorStage="step 9";await until(()=>!button("درخواست بررسی سایت").disabled);button("درخواست بررسی سایت").click();editorStage="step 10";await until(()=>pending&&Boolean(button("پس گرفتن درخواست"))&&!button("تازه‌سازی وضعیت").disabled);
  active=true;pending=false;button("تازه‌سازی وضعیت").click();editorStage="step 11";await until(()=>Boolean(button("انتشار تغییرات سایت")));
  fill("عنوان اصلی","عنوان تازه مالک");await wait();check(button("انتشار تغییرات سایت").disabled,"unsaved changes allowed publish");
  button("ذخیره پیش‌نویس سایت").click();editorStage="step 12";await until(()=>draft.content.locales.fa.headline==="عنوان تازه مالک");editorStage="step 13";await until(()=>!document.body.innerText.includes("ابتدا تغییرات پیش‌نویس را ذخیره کنید"));await wait(300);
