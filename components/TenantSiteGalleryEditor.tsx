@@ -7,12 +7,12 @@ async function prepareImage(file:File):Promise<Blob>{
   const source=await createImageBitmap(file);
   try{
     if(source.width*source.height>32000000)throw Error("IMAGE_TOO_LARGE");
-    for(const max of [1200,900,650,450]){
+    for(const max of [1000,800,600,450,320]){
       const scale=Math.min(1,max/Math.max(source.width,source.height)),canvas=document.createElement("canvas");
       canvas.width=Math.max(1,Math.round(source.width*scale));canvas.height=Math.max(1,Math.round(source.height*scale));
       const ctx=canvas.getContext("2d");if(!ctx)throw Error("CANVAS");
       ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(source,0,0,canvas.width,canvas.height);
-      const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/jpeg",.78));
+      const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/png"));
       if(blob&&blob.size<=LIMIT)return blob;
     }
     throw Error("IMAGE_TOO_LARGE");
@@ -35,7 +35,7 @@ export default function TenantSiteGalleryEditor({items,onChange,disabled}:{items
   }
   return <fieldset disabled={disabled||busy}>
     <legend>تصاویر و نمونه‌کارها</legend>
-    <p>تا شش تصویر خصوصی برای سایت انتخاب کنید. از عکس‌های مجاز خودتان استفاده کنید. تصویر تا زمان تأیید جداگانه عمومی نیست و گالری غرفه تغییر نمی‌کند.</p>
+    <p>تا شش تصویر خصوصی برای سایت انتخاب کنید. از عکس‌های مجاز خودتان استفاده کنید. تصویر تا زمان انتشار نسخه سایت عمومی نیست و گالری غرفه تغییر نمی‌کند.</p>
     <label className="form-row"><span>انتخاب تصویر</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={items.length>=MAX_TENANT_GALLERY_ITEMS} onChange={event=>setFile(event.target.files?.[0]||null)}/></label>
     <label className="form-row"><span>توضیح کوتاه تصویر برای مشتری</span><input maxLength={160} value={alt} onChange={event=>setAlt(event.target.value)} placeholder="مثلاً پرده کتان اتاق پذیرایی"/></label>
     <button className="pill-button" type="button" disabled={busy||disabled||!file||alt.trim().length<2||items.length>=MAX_TENANT_GALLERY_ITEMS} onClick={()=>void add()}>{busy?"در حال آماده‌سازی…":"افزودن تصویر خصوصی"}</button>

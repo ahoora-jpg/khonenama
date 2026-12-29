@@ -5,11 +5,11 @@ import { ownerLifecycleResponse,operatorLifecycleResponse } from "../lib/server/
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { defaultSiteContent, emptyLocaleContent, normalizeTenantSiteContent, normalizeStoredTenantSiteContent, normalizeTenantSiteDraftInput, stampTenantCatalog, tenantSiteDraftInput, MAX_TENANT_CATALOG_ITEMS, tenantSiteThemes,tenantSiteTemplates,tenantSiteEffects, isTenantSiteReady, tenantSiteView } from "../lib/tenant-site-draft.ts";
-import { readTenantSiteDraft, saveTenantSiteDraft } from "../lib/server/tenant-site-draft.ts";
+import { readTenantSiteDraft, saveTenantSiteDraft,saveTenantSiteDraftVersion } from "../lib/server/tenant-site-draft.ts";
 import { saveTenantPresence } from "../lib/server/tenant-presence.ts";
 import { resolveTenantSitePublication,resolveTenantSitePublicationScope,consumeTenantTraffic } from "../lib/server/tenant-site-publication.ts";
 import { renderTenantSiteHtml } from "../lib/server/tenant-site-html.ts";
-import { validTenantImage,saveTenantImage,readTenantImage,ownsTenantGallery,tenantImageResponse,tenantPrivateImageResponse,tenantPrivateUploadResponse,MAX_IMAGE_BYTES } from "../lib/server/tenant-site-media.ts";
+import { validTenantImage,saveTenantImage,readTenantImage,ownsTenantGallery,tenantImageResponse,tenantPrivateImageResponse,tenantPrivateUploadResponse,canonicalTenantImage,MAX_IMAGE_BYTES } from "../lib/server/tenant-site-media.ts";
 import { tenantPublicImageResponse } from "../lib/server/tenant-site-public-media.ts";
 import { tenantSitePilotResponse } from "../lib/server/tenant-site-pilot-page.ts";
 import { prepareTenantSiteReview, confirmTenantSiteOwner, reviewTenantSiteProposal, withdrawTenantSiteProposal, revokeTenantSiteCandidate } from "../lib/server/tenant-site-review.ts";
@@ -144,10 +144,11 @@ test("Standalone document escapes tenant-authored HTML and has no tracking, form
 test("Private APIs scope ownership; pilot path is fail-closed and not in sitemap or deployment configuration",()=>{
   const readFile=path=>readFileSync(new URL(path,import.meta.url),"utf8");
   const route=readFile("../app/api/me/business/website-draft/route.ts");
-  assert.match(route,/getOwnedBusiness\(request\)/);
-  assert.equal((route.match(/mode === "booth"/g)||[]).length,2);
-  assert.match(route,/businessId=Number\(owned\.business\.id\)/);
-  assert.match(route,/saveTenantSiteDraft\(owned\.db,businessId,content\)/);
+  assert.match(route,/getWebsiteMediaOwner\(request\)/);
+  const owner=readFile("../lib/server/tenant-site-media-owner.ts");
+  assert.match(owner,/role=\x27owner\x27/);assert.match(owner,/mode==="booth"/);
+  assert.match(route,/businessId=owned\.businessId/);
+  assert.match(route,/saveTenantSiteDraftVersion\(owned\.db,businessId,content,previous\.updatedAt\)/);
   assert.match(route,/private, no-store/);
   assert.match(route,/length>64000/);
   assert.match(route,/normalizeTenantSiteDraftInput\(JSON.parse\(input\)\)/);
@@ -482,6 +483,14 @@ test("Owner/operator HTTP lifecycle: verified revision, atomic pilot approval, t
  assert.equal(await resolve(db,{slug:"tenant-b",now}),null);
  const status=await (await owner(1)).json();assert.equal(status.entitlement.status,"pilot_active");
  assert.ok(Date.parse(status.entitlement.expires_at)>Date.parse(status.entitlement.starts_at));
+ const oldExpiry=status.entitlement.expires_at;
+ await saveTenantSiteDraft(db,1,{...content("Updated A"),addressSlug:"tenant-a"});
+ const next=await (await owner(1)).json();
+ assert.equal((await owner(2,{action:"publish",confirmed:true,revision:next.revision})).status,409);
+ assert.equal((await owner(1,{action:"publish",confirmed:true,revision:a.revision})).status,409);
+ assert.equal((await owner(1,{action:"publish",confirmed:true,revision:next.revision})).status,200);
+ assert.equal((await resolve(db,{now})).localized.name,"Updated A FA");
+ assert.equal((await (await owner(1)).json()).entitlement.expires_at,oldExpiry);
  for(let i=0;i<60;i++)assert.equal(await consumeTenantTraffic(db,1,now),true);
  assert.equal(await consumeTenantTraffic(db,1,now),false);assert.equal(await consumeTenantTraffic(db,2,now),true);
  assert.equal(await consumeTenantTraffic(db,1,new Date(now.getTime()+60000)),true);
@@ -629,4 +638,23 @@ test("Owner-approved exact address is reserved atomically; duplicate, foreign ho
  assert.equal((await owner(winner,submission(change))).status,409);
  assert.equal((await owner(winner,{action:"revoke"})).status,200);
  assert.equal((await get("https://arya.khonenama.ir/")).status,404);
+});
+
+test("Canonical image upload decodes all pixels and rejects non-raster payloads",async()=>{
+ const original=png();
+ const normalized=await canonicalTenantImage(original,"image/png");
+ assert.ok(normalized);assert.ok(validTenantImage(normalized,"image/png"));
+ assert.equal(await canonicalTenantImage(original,"image/jpeg"),null);
+ assert.equal(await canonicalTenantImage(original.subarray(0,original.length-2),"image/png"),null);
+ assert.equal(await canonicalTenantImage(new Uint8Array(MAX_IMAGE_BYTES+1),"image/png"),null);
+});
+
+test("Concurrent tabs cannot overwrite another owner draft revision",async()=>{
+ const {db,sqlite}=fixture();migration(sqlite,"0028_tenant_website_drafts.sql");
+ const first=await saveTenantSiteDraftVersion(db,1,defaultSiteContent("نام اول"),null);
+ assert.ok(first);assert.equal(await saveTenantSiteDraftVersion(db,1,defaultSiteContent("نام دوم"),null),null);
+ const next=await saveTenantSiteDraftVersion(db,1,defaultSiteContent("نام دوم"),first.updatedAt);
+ assert.ok(next);assert.notEqual(first.updatedAt,next.updatedAt);
+ assert.equal(await saveTenantSiteDraftVersion(db,1,defaultSiteContent("نام قدیمی"),first.updatedAt),null);
+ assert.equal((await read(db,1,defaultSiteContent("نام"))).content.locales.fa.name,"نام دوم");
 });

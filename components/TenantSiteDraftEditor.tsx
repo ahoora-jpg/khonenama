@@ -12,13 +12,16 @@ export default function TenantSiteDraftEditor() {
   const [serviceText,setServiceText]=useState("");
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(false);
+  const [savedInput,setSavedInput]=useState("");
+  const [saveVersion,setSaveVersion]=useState(0);
+  const [revision,setRevision]=useState<string|null>(null);
   useEffect(()=>{
     let active=true;
     fetch("/api/me/business/website-draft",{cache:"no-store"}).then(async response=>{
       const result=await response.json();
       const content=normalizeTenantSiteContent(result?.draft?.content);
       if(!response.ok||!result.ok||!content)throw Error("LOAD_FAILED");
-      if(active){setForm(content);setServiceText(content.locales.fa.services.join("\n"));}
+      if(active){setRevision(result.draft.updatedAt??null);setSavedInput(JSON.stringify(tenantSiteDraftInput(content)));setForm(content);setServiceText(content.locales.fa.services.join("\n"));}
     }).catch(()=>{if(active)setMessage("اطلاعات پیش‌نویس دریافت نشد؛ دوباره تلاش کنید.");});
     return()=>{active=false;};
   },[]);
@@ -47,11 +50,13 @@ export default function TenantSiteDraftEditor() {
     if(!valid)return;
     setBusy(true);setMessage("");
     try{
-      const response=await fetch("/api/me/business/website-draft",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(tenantSiteDraftInput(valid))});
+      const response=await fetch("/api/me/business/website-draft",{method:"PUT",headers:{"Content-Type":"application/json","If-Match":revision??"new"},body:JSON.stringify(tenantSiteDraftInput(valid))});
       const result=await response.json();
       const saved=normalizeTenantSiteContent(result?.draft?.content);
+      if(response.status===409){setMessage("پیش‌نویس در پنجره دیگری تغییر کرده است. قبل از ذخیره مجدد صفحه را تازه کنید.");return;}
       if(!response.ok||!result.ok||!saved)throw Error("SAVE_FAILED");
-      setForm(saved);setServiceText(saved.locales.fa.services.join("\n"));setMessage("پیش‌نویس خصوصی ذخیره شد؛ سایت هنوز منتشر نشده است.");
+      setRevision(result.draft.updatedAt??null);
+      setSavedInput(JSON.stringify(tenantSiteDraftInput(saved)));setSaveVersion(n=>n+1);setForm(saved);setServiceText(saved.locales.fa.services.join("\n"));setMessage("پیش‌نویس خصوصی ذخیره شد؛ سایت هنوز منتشر نشده است.");
     }catch{setMessage("ذخیره انجام نشد. نام، خدمات، محصولات، قیمت‌ها و شماره تماس را بررسی کنید.");}
     finally{setBusy(false);}
   }
@@ -82,7 +87,7 @@ export default function TenantSiteDraftEditor() {
       </fieldset>
       <h3>نمای خصوصی سایت</h3>
       <TenantSiteDraftView content={content} locale="fa"/>
-      <TenantSiteLifecycle/>
+      <TenantSiteLifecycle saveVersion={saveVersion} dirty={busy||!valid||JSON.stringify(tenantSiteDraftInput(valid))!==savedInput}/>
     </>}
   </section>;
 }

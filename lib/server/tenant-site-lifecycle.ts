@@ -48,6 +48,17 @@ export async function ownerLifecycleResponse(request:Request,flag:unknown,resolv
       if(!proposal)return reply({ok:false,error:"STALE_REVISION"},409);
       const result=await db.prepare("INSERT INTO tenant_website_reviews(business_id,revision,snapshot_json,draft_updated_at,owner_approved_at,status,slug) SELECT ?,?,?,?,?, 'pending',? WHERE EXISTS(SELECT 1 FROM tenant_website_drafts WHERE business_id=? AND updated_at=?) AND NOT EXISTS(SELECT 1 FROM tenant_website_reviews WHERE slug=? AND business_id!=? AND status='pending') AND NOT EXISTS(SELECT 1 FROM tenant_website_publications WHERE (slug=? AND business_id!=?) OR (business_id=? AND slug!=?)) ON CONFLICT(business_id) DO UPDATE SET revision=excluded.revision,snapshot_json=excluded.snapshot_json,draft_updated_at=excluded.draft_updated_at,owner_approved_at=excluded.owner_approved_at,status='pending',reviewed_at=NULL,starts_at=NULL,expires_at=NULL,slug=excluded.slug WHERE tenant_website_reviews.status!='pending'").bind(id,proposal.revision,proposal.snapshotJson,proposal.draftUpdatedAt,proposal.ownerApprovedAt,selected,id,proposal.draftUpdatedAt,selected,id,selected,id,id,selected).run();
       if(!changed(result))return reply({ok:false,error:"ADDRESS_UNAVAILABLE_OR_STALE"},409);
+    }else if(body.action==="publish"){
+      if(Object.keys(body).sort().join(",")!=="action,confirmed,revision"||!await ownsTenantGallery(db,id,draft.content.gallery)||!tenantAddressSlug(selected))return reply({ok:false,error:"INVALID_CONTENT"},400);
+      const proposal=await confirmTenantSiteOwner(actor,ctx.scope,draft,body,now,deps);
+      if(!proposal)return reply({ok:false,error:"STALE_REVISION"},409);
+      // The active, originally operator-approved website can be edited by its owner.
+      // No new entitlement is created, and an update never renews/extends the expiry.
+      const instant=now.toISOString();
+      const raw=await db.prepare("SELECT content_json FROM tenant_website_drafts WHERE business_id=? AND updated_at=?").bind(id,proposal.draftUpdatedAt).first();
+      if(typeof raw?.content_json!=="string"||JSON.stringify(normalizeStoredTenantSiteContent(JSON.parse(raw.content_json)))!==proposal.snapshotJson)return reply({ok:false,error:"STALE_REVISION"},409);
+      const result=await db.prepare("UPDATE tenant_website_publications SET snapshot_json=?,owner_approved_at=? WHERE business_id=? AND slug=? AND entitlement_status='pilot_active' AND revoked_at IS NULL AND julianday(starts_at)<=julianday(?) AND julianday(expires_at)>julianday(?) AND EXISTS(SELECT 1 FROM tenant_website_drafts WHERE business_id=? AND updated_at=? AND content_json=?) AND NOT EXISTS(SELECT 1 FROM tenant_website_reviews WHERE business_id=? AND status='pending') AND EXISTS(SELECT 1 FROM businesses b JOIN business_presence_requests r ON r.business_id=b.id WHERE b.id=? AND b.status IN ('draft','published') AND r.requested_mode IN ('website','both'))").bind(proposal.snapshotJson,instant,id,selected,instant,instant,id,proposal.draftUpdatedAt,raw.content_json,id,id).run();
+      if(!changed(result))return reply({ok:false,error:"ENTITLEMENT_OR_REVISION_UNAVAILABLE"},409);
     }else if(body.action==="withdraw"&&Object.keys(body).sort().join(",")==="action,revision"){
       if(!changed(await db.prepare("UPDATE tenant_website_reviews SET status='withdrawn',reviewed_at=? WHERE business_id=? AND revision=? AND status='pending'").bind(now.toISOString(),id,body.revision).run()))return reply({ok:false,error:"STALE"},409);
     }else if(body.action==="revoke"&&Object.keys(body).join(",")==="action"){

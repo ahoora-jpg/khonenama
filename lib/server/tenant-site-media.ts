@@ -7,8 +7,7 @@ const dimensions=(w:number,h:number)=>w>0&&h>0&&w<=1600&&h<=1600;
 const sig=(a:Uint8Array,b:number[])=>b.every((v,i)=>a[i]===v);
 const crc32=(bytes:Uint8Array)=>{let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let j=0;j<8;j++)crc=(crc>>>1)^(crc&1?0xedb88320:0);}return (crc^0xffffffff)>>>0;};
 /** Validate raster containers, size and dimensions. Never accept SVG/HTML, metadata-bearing
- * PNG, or arbitrary claimed MIME. A real production review should additionally decode
- * and re-encode on the server; container validation is not full pixel decoding. */
+ * PNG, or arbitrary claimed MIME. The HTTP upload adds full pixel decoding/re-encoding; this primitive alone is not full pixel decoding. */
 export function validTenantImage(bytes:Uint8Array,mime:unknown):boolean{
   if(bytes.length<24||bytes.length>MAX_IMAGE_BYTES)return false;
   const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
@@ -44,6 +43,57 @@ export function validTenantImage(bytes:Uint8Array,mime:unknown):boolean{
   }
   return false;
 }
+
+/** Canonicalize bounded canvas PNGs. Decode every scanline and re-encode the
+ * filtered pixels; never persist client metadata, unsupported encodings or a
+ * truncated/compression-bomb stream. JPEG/WebP input is converted in the UI. */
+export async function canonicalTenantImage(bytes:Uint8Array,mime:unknown):Promise<Uint8Array|null>{
+  if(mime!=="image/png"||!validTenantImage(bytes,mime))return null;
+  try{
+    const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    const header=bytes.slice(16,29),h=new DataView(header.buffer);
+    const width=h.getUint32(0),height=h.getUint32(4),channels=header[9]===2?3:header[9]===6?4:0;
+    if(!channels||header[8]!==8||header[10]!==0||header[11]!==0||header[12]!==0||width>1024||height>1024)return null;
+    const stride=width*channels,expected=(stride+1)*height;
+    let pos=8,seen=false,ended=false;const idat:Uint8Array[]=[];
+    while(pos+12<=bytes.length){
+      const size=dv.getUint32(pos),key=String.fromCharCode(...bytes.slice(pos+4,pos+8));
+      if(key==="IDAT"){if(ended)return null;seen=true;idat.push(bytes.slice(pos+8,pos+8+size));}
+      else if(seen)ended=true;
+      if(key==="tRNS"||key==="PLTE")return null;
+      pos+=12+size;
+    }
+    const reader=new Blob(idat.map(chunk=>new Uint8Array(chunk))).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+    const filtered=new Uint8Array(expected);let offset=0;
+    for(;;){const {done,value}=await reader.read();if(done)break;if(offset+value.length>expected){await reader.cancel();return null;}filtered.set(value,offset);offset+=value.length;}
+    if(offset!==expected)return null;
+    // Fully reconstruct image rows and check their filter codes before encoding.
+    let previous=new Uint8Array(stride);
+    const paeth=(a:number,b:number,c:number)=>{const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);return pa<=pb&&pa<=pc?a:pb<=pc?b:c;};
+    for(let y=0;y<height;y++){
+      const start=y*(stride+1),filter=filtered[start];if(filter>4)return null;
+      const row=new Uint8Array(stride);
+      for(let x=0;x<stride;x++){
+        const a=x>=channels?row[x-channels]:0,b=previous[x],c=x>=channels?previous[x-channels]:0;
+        const predictor=filter===1?a:filter===2?b:filter===3?Math.floor((a+b)/2):filter===4?paeth(a,b,c):0;
+        row[x]=(filtered[start+x+1]+predictor)&255;
+        filtered[start+x+1]=(row[x]-predictor)&255;
+      }
+      previous=row;
+    }
+    const compressed=new Uint8Array(await new Response(new Blob([filtered]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+    const chunk=(type:string,data:Uint8Array)=>{
+      const result=new Uint8Array(data.length+12),view=new DataView(result.buffer);
+      view.setUint32(0,data.length);result.set(new TextEncoder().encode(type),4);result.set(data,8);
+      view.setUint32(result.length-4,crc32(result.subarray(4,result.length-4)));return result;
+    };
+    const pieces=[Uint8Array.of(137,80,78,71,13,10,26,10),chunk("IHDR",header),chunk("IDAT",compressed),chunk("IEND",new Uint8Array())];
+    const total=pieces.reduce((sum,part)=>sum+part.length,0);if(total>MAX_IMAGE_BYTES)return null;
+    const result=new Uint8Array(total);offset=0;for(const part of pieces){result.set(part,offset);offset+=part.length;}
+    return validTenantImage(result,"image/png")?result:null;
+  }catch{return null;}
+}
+
 const encode=(bytes:Uint8Array)=>{let value="";for(let p=0;p<bytes.length;p+=8192)value+=String.fromCharCode(...bytes.subarray(p,p+8192));return btoa(value);};
 const decode=(encoded:string)=>Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
 const hash=async(bytes:Uint8Array)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),b=>b.toString(16).padStart(2,"0")).join("");
@@ -98,7 +148,9 @@ export async function tenantPrivateUploadResponse(request:Request,resolveOwner:(
     if(!valid)return reply({ok:false,error:"INVALID_ALT"},400);
     const bytes=await readImageRequest(request);
     if(!bytes)return reply({ok:false,error:"TOO_LARGE"},413);
-    const id=await saveTenantImage(owned.db,owned.businessId,bytes,request.headers.get("Content-Type")||"");
+    const sanitized=await canonicalTenantImage(bytes,request.headers.get("Content-Type"));
+    if(!sanitized)return reply({ok:false,error:"INVALID_IMAGE"},400);
+    const id=await saveTenantImage(owned.db,owned.businessId,sanitized,"image/png");
     if(!id)return reply({ok:false,error:"INVALID_IMAGE_OR_LIMIT"},400);
     return reply({ok:true,image:{id,alt:valid[0].alt}});
   }catch{return reply({ok:false,error:"UPLOAD_FAILED"},400);}

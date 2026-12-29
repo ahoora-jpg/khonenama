@@ -21,3 +21,15 @@ export async function saveTenantSiteDraft(db: any, businessId: number, content: 
   await db.prepare("INSERT INTO tenant_website_drafts(business_id,content_json,updated_at) VALUES(?,?,?) ON CONFLICT(business_id) DO UPDATE SET content_json=excluded.content_json,updated_at=excluded.updated_at").bind(businessId,JSON.stringify(content),updatedAt).run();
   return { content, updatedAt };
 }
+
+/** Browser saves use an optimistic revision. Never silently overwrite another tab. */
+export async function saveTenantSiteDraftVersion(db:any,businessId:number,content:TenantSiteContent,expected:string|null):Promise<TenantSiteDraft|null>{
+  if(!validId(businessId))throw Error("INVALID_BUSINESS");
+  const updatedAt=new Date(Math.max(Date.now(),expected?Date.parse(expected)+1:0)).toISOString();
+  const raw=JSON.stringify(content);
+  const statement=expected===null
+    ? db.prepare("INSERT OR IGNORE INTO tenant_website_drafts(business_id,content_json,updated_at) VALUES(?,?,?)").bind(businessId,raw,updatedAt)
+    : db.prepare("UPDATE tenant_website_drafts SET content_json=?,updated_at=? WHERE business_id=? AND updated_at=?").bind(raw,updatedAt,businessId,expected);
+  const result=await statement.run();
+  return Number(result?.meta?.changes??result?.changes)===1?{content,updatedAt}:null;
+}
