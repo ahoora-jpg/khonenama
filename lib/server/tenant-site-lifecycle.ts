@@ -1,3 +1,4 @@
+import {activeWebsitePaidUntil} from "./tenant-site-billing.ts";
 import {tenantAddressSlug} from "../tenant-site-address.ts";
 import { defaultSiteContent, normalizeStoredTenantSiteContent,isTenantSiteReady } from "../tenant-site-draft.ts";
 import { readTenantSiteDraft } from "./tenant-site-draft.ts";
@@ -7,7 +8,7 @@ import { prepareTenantSiteReview,confirmTenantSiteOwner,reviewTenantSiteProposal
 const deps={normalize:normalizeStoredTenantSiteContent,isReady:isTenantSiteReady};
 type Owner={db:any;businessId:number};
 const changed=(r:any)=>Number(r?.meta?.changes??r?.changes)===1;
-const flags=(flag:unknown)=>flag==="fixture";
+const flags=(flag:unknown)=>flag==="fixture"||flag==="paid";
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
 async function context(db:any,id:number){
   const row=await db.prepare("SELECT id,name,status,slug FROM businesses WHERE id=?").bind(id).first();
@@ -18,9 +19,11 @@ async function context(db:any,id:number){
 async function current(db:any,id:number){
   return await db.prepare("SELECT revision,status,owner_approved_at,reviewed_at FROM tenant_website_reviews WHERE business_id=?").bind(id).first();
 }
-async function entitlement(db:any,id:number,now:Date){
+async function entitlement(db:any,id:number,now:Date,flag:unknown){
   const row=await db.prepare("SELECT slug,starts_at,expires_at,entitlement_status,revoked_at FROM tenant_website_publications WHERE business_id=?").bind(id).first();
-  return row?{...row,status:row.revoked_at||row.entitlement_status==="revoked"?"revoked":Date.parse(row.expires_at)<=now.getTime()?"expired":Date.parse(row.starts_at)>now.getTime()?"scheduled":"pilot_active"}:null;
+  if(!row)return null;
+  const paid=flag==="paid"?await activeWebsitePaidUntil(db,id,now.toISOString()):null;
+  return {...row,status:row.revoked_at||row.entitlement_status==="revoked"?"revoked":Date.parse(row.expires_at)<=now.getTime()?"expired":Date.parse(row.starts_at)>now.getTime()?"scheduled":flag==="paid"?(paid?"paid_active":"awaiting_payment"):"pilot_active"};
 }
 async function readBody(request:Request){
   if(!request.headers.get("content-type")?.startsWith("application/json"))return null;
@@ -39,7 +42,7 @@ export async function ownerLifecycleResponse(request:Request,flag:unknown,resolv
     const draft=await readTenantSiteDraft(db,id,defaultSiteContent(ctx.row.name),deps.normalize);
     const selected=draft.content.addressSlug;
     const ready=tenantAddressSlug(selected)?await prepareTenantSiteReview(actor,ctx.scope,draft,deps):null;
-    if(request.method==="GET")return reply({ok:true,revision:ready?.revision??null,review:await current(db,id),entitlement:await entitlement(db,id,now)});
+    if(request.method==="GET")return reply({ok:true,revision:ready?.revision??null,review:await current(db,id),entitlement:await entitlement(db,id,now,flag)});
     const body=await readBody(request);if(!body||typeof body.action!=="string")return reply({ok:false,error:"INVALID_REQUEST"},400);
     if(body.action==="submit"){
       if(Object.keys(body).sort().join(",")!=="action,confirmed,revision"||!await ownsTenantGallery(db,id,draft.content.gallery))return reply({ok:false,error:"INVALID_CONTENT"},400);
@@ -52,6 +55,7 @@ export async function ownerLifecycleResponse(request:Request,flag:unknown,resolv
       if(Object.keys(body).sort().join(",")!=="action,confirmed,revision"||!await ownsTenantGallery(db,id,draft.content.gallery)||!tenantAddressSlug(selected))return reply({ok:false,error:"INVALID_CONTENT"},400);
       const proposal=await confirmTenantSiteOwner(actor,ctx.scope,draft,body,now,deps);
       if(!proposal)return reply({ok:false,error:"STALE_REVISION"},409);
+      if(flag==="paid"&&!await activeWebsitePaidUntil(db,id,now.toISOString()))return reply({ok:false,error:"PAYMENT_REQUIRED"},409);
       // The active, originally operator-approved website can be edited by its owner.
       // No new entitlement is created, and an update never renews/extends the expiry.
       const instant=now.toISOString();
@@ -64,7 +68,7 @@ export async function ownerLifecycleResponse(request:Request,flag:unknown,resolv
     }else if(body.action==="revoke"&&Object.keys(body).join(",")==="action"){
       if(!changed(await db.prepare("UPDATE tenant_website_publications SET revoked_at=?,entitlement_status='revoked' WHERE business_id=? AND revoked_at IS NULL").bind(now.toISOString(),id).run()))return reply({ok:false,error:"UNAVAILABLE"},409);
     }else return reply({ok:false,error:"INVALID_REQUEST"},400);
-    return reply({ok:true,revision:ready?.revision??null,review:await current(db,id),entitlement:await entitlement(db,id,now)});
+    return reply({ok:true,revision:ready?.revision??null,review:await current(db,id),entitlement:await entitlement(db,id,now,flag)});
   }catch{return reply({ok:false,error:"PILOT_UNAVAILABLE"},503);}
 }
 export async function operatorLifecycleResponse(request:Request,flag:unknown,db:any,authorized:boolean,now=new Date()):Promise<Response>{
@@ -73,7 +77,7 @@ export async function operatorLifecycleResponse(request:Request,flag:unknown,db:
   try{
     if(request.method==="GET"){
       const rows=await db.prepare("SELECT r.business_id,r.revision,r.status,r.snapshot_json,b.name FROM tenant_website_reviews r JOIN businesses b ON b.id=r.business_id WHERE r.status='pending' ORDER BY r.owner_approved_at LIMIT 50").all();
-      return reply({ok:true,requests:rows.results||[]});
+      return reply({ok:true,requests:rows.results||[],workflow:flag});
     }
     const body=await readBody(request),id=body?.businessId;
     if(!Number.isSafeInteger(id)||id<1||!["approve","reject"].includes(body?.action)||Object.keys(body).sort().join(",")!=="action,businessId,revision")return reply({ok:false,error:"INVALID_REQUEST"},400);
@@ -83,7 +87,8 @@ export async function operatorLifecycleResponse(request:Request,flag:unknown,db:
     const proposal:OwnerApprovedProposal={businessId:id,revision:r.revision,snapshotJson:r.snapshot_json,draftUpdatedAt:r.draft_updated_at,ownerApprovedAt:r.owner_approved_at,status:"pending"};
     const slug=r.slug;
     if(body.action==="approve"&&(!tenantAddressSlug(slug)||JSON.parse(r.snapshot_json).addressSlug!==slug))return reply({ok:false,error:"INVALID_ADDRESS"},409);
-    const expires=new Date(now.getTime()+7*86400000);
+    const paidUntil=flag==="paid"?await activeWebsitePaidUntil(db,id,now.toISOString()):null;
+    const expires=paidUntil?new Date(paidUntil):new Date(now.getTime()+7*86400000);
     const decision=await reviewTenantSiteProposal({authenticated:true,canReview:true},ctx.scope,proposal,{kind:body.action,revision:body.revision,slug,expires},now,deps);
     if(!decision)return reply({ok:false,error:"STALE"},409);
     if(decision.kind==="candidate"&&!await ownsTenantGallery(db,id,JSON.parse(decision.candidate.snapshotJson).gallery))return reply({ok:false,error:"INVALID_GALLERY"},409);

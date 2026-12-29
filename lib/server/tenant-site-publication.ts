@@ -1,3 +1,4 @@
+import {activeWebsitePaidUntil} from "./tenant-site-billing.ts";
 import {tenantAddressSlug,tenantSlugFromHost} from "../tenant-site-address.ts";
 import { ownsTenantGallery } from "./tenant-site-media.ts";
 import type { TenantSiteContent, TenantSiteLocale, TenantSiteView } from "../tenant-site-draft";
@@ -9,7 +10,7 @@ type PublicationDependencies = {
 };
 export type TenantPilotInput = {
   featureFlag:unknown; protocol:string; hostname:string;
-  slug:unknown; locale:unknown; now:Date;
+  slug:unknown; locale:unknown; now:Date; billingRequired?:boolean;
 };
 /**
  * Read-only pilot path. Tenant-owned edits, booth visibility, subscription prices
@@ -42,6 +43,7 @@ export async function resolveTenantSitePublicationScope(db:any,input:TenantPilot
   try {
     const content=deps.normalize(JSON.parse(row.snapshot_json));
     const businessId=Number(row.business_id);
+    if(input.billingRequired===true&&!await activeWebsitePaidUntil(db,businessId,instant))return null;
     if(!content||(hostname!=="khonenama.ir"&&content.addressSlug!==slug)||!deps.isReady(content)||!await ownsTenantGallery(db,businessId,content.gallery))return null;
     const view=deps.view(content,locale);
     return view?{businessId,view}:null;
