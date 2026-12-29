@@ -1,0 +1,6 @@
+/** Atomic update preserves the existing 10-failure / 15-minute policy under
+ * concurrent requests. Never accept a client-supplied time or counter. */
+export async function recordBusinessLoginFailure(db:any,keyHash:string):Promise<number>{
+ const row=await db.prepare("INSERT INTO auth_rate_limits(key_hash,failures,window_started,blocked_until,updated_at) VALUES(?,1,CURRENT_TIMESTAMP,NULL,CURRENT_TIMESTAMP) ON CONFLICT(key_hash) DO UPDATE SET failures=CASE WHEN julianday(auth_rate_limits.window_started)<=julianday('now','-15 minutes') OR julianday(auth_rate_limits.window_started) IS NULL THEN 1 ELSE auth_rate_limits.failures+1 END,blocked_until=CASE WHEN julianday(auth_rate_limits.window_started)<=julianday('now','-15 minutes') OR julianday(auth_rate_limits.window_started) IS NULL THEN NULL WHEN auth_rate_limits.failures+1>=10 THEN datetime('now','+15 minutes') ELSE auth_rate_limits.blocked_until END,window_started=CASE WHEN julianday(auth_rate_limits.window_started)<=julianday('now','-15 minutes') OR julianday(auth_rate_limits.window_started) IS NULL THEN CURRENT_TIMESTAMP ELSE auth_rate_limits.window_started END,updated_at=CURRENT_TIMESTAMP RETURNING failures").bind(keyHash).first();
+ return Number(row?.failures??0);
+}

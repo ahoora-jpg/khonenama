@@ -1,3 +1,4 @@
+import {routeTenantSubdomain} from "./lib/server/tenant-site-subdomain";
 import {routeSmsIsolation,smsPanel,smsIsolated} from './lib/server/sms/isolation';
 import {drainSiteProjection,applySiteProjection} from './lib/server/sms/site-projection';
 import {consumeSmsEvents,drainAccessEvents,drainSmsOutbox} from "./lib/server/sms/event-consumer";
@@ -17,6 +18,7 @@ import { handleWorkerBridge } from "./lib/server/sms/worker-bridge";
 import { handleAcquisitionLink,recordAcquisitionStage,reconcileAcquisition } from './lib/server/sms/acquisition';
 export default {
  async fetch(request:Request, env:any, ctx:any){
+  const tenant=await routeTenantSubdomain(request,env);if(tenant)return tenant;
   const isolated=await routeSmsIsolation(request,env);if(isolated)return isolated;
   const routed=routeSmsHost(request);
   const url=new URL(request.url);

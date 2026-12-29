@@ -6,10 +6,12 @@ import { Building2, CheckCircle2, LockKeyhole, MapPin, Phone, Store } from "luci
 import { BUSINESS_CATEGORIES, servicesForCategories } from "@/lib/business-taxonomy";
 import BusinessMediaManager from "@/components/BusinessMediaManager";
 import { createPasswordVerifier } from "@/lib/password-verifier-client";
+import { type TenantPresence } from "@/lib/tenant-presence";
+import TenantPresencePicker from "@/components/TenantPresencePicker";
 
-type Form = { phone: string; password: string; businessName: string; city: string; category: string; service: string; businessType: "store" | "company" | "individual"; brandIds: number[]; brandNames: string; brandRelationship: "seller" | "installer" | "representative" };
+type Form = { presenceMode: TenantPresence; phone: string; password: string; businessName: string; city: string; category: string; service: string; businessType: "store" | "company" | "individual"; brandIds: number[]; brandNames: string; brandRelationship: "seller" | "installer" | "representative" };
 type Brand = { id: number; name: string };
-const initial: Form = { phone: "", password: "", businessName: "", city: "", category: "", service: "", businessType: "store", brandIds: [], brandNames: "", brandRelationship: "seller" };
+const initial: Form = { presenceMode: "booth", phone: "", password: "", businessName: "", city: "", category: "", service: "", businessType: "store", brandIds: [], brandNames: "", brandRelationship: "seller" };
 const apiErrors: Record<string, string> = {
   INVALID_EXISTING_PASSWORD: "این شماره قبلاً در خونه‌نما ثبت شده است. با رمز همان حساب وارد شوید یا رمزتان را بازیابی کنید.",
   PHONE_IN_USE: "این شماره قبلاً ثبت شده است. وارد حساب شوید یا رمز را بازیابی کنید.",
@@ -23,7 +25,7 @@ export default function BusinessOnboardingWizard() {
   const [form, setForm] = useState<Form>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState<{ slug: string; status: string } | null>(null);
+  const [saved, setSaved] = useState<{ slug: string; status: string; presenceMode: TenantPresence } | null>(null);
   const [brands, setBrands] = useState<Brand[]>([]);
   const tracked = useRef(new Set<string>());
   const source = search.get("source") || "";
@@ -71,20 +73,27 @@ export default function BusinessOnboardingWizard() {
       const response = await fetch("/api/businesses/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, ...credential, password: "", source, mode: "quick", categories: [form.category], services: [form.service] }) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.ok) throw new Error(apiErrors[result.error] || "ساخت غرفه انجام نشد؛ کمی بعد دوباره تلاش کنید.");
-      setSaved({ slug: result.business.slug, status: result.business.status });
+      setSaved({ slug: result.business.slug, status: result.business.status, presenceMode: result.business.presenceMode ?? form.presenceMode });
     } catch (reason) { track("registration_submit_failed"); setError(reason instanceof Error ? reason.message : "ساخت غرفه انجام نشد."); }
     finally { setBusy(false); }
   }
+  if (saved?.presenceMode === "website") return <section className="onboarding-shell onboarding-success-fast">
+    <CheckCircle2 size={34} aria-hidden="true" /><h2>درخواست وب‌سایت اختصاصی ثبت شد</h2>
+    <p>حساب کسب‌وکار شما ساخته شد، اما هیچ غرفه‌ای در فهرست عمومی منتشر نشده است. منتظر اعلام شرایط، قیمت و تأیید خودتان برای راه‌اندازی سایت می‌مانیم.</p>
+    <a className="pill-button dark" href="/dashboard#presence">مشاهده درخواست</a>
+  </section>;
   if (saved) return <section className="onboarding-shell onboarding-success-fast">
     <CheckCircle2 size={34} aria-hidden="true" /><span className="section-kicker">غرفه آماده است</span><h2>غرفه شما ساخته شد ✅</h2>
     <p>{saved.status === "published" ? "غرفه شما همین حالا قابل مشاهده است. برای بهتر دیده‌شدن، یک عکس واقعی اضافه کنید." : "غرفه ذخیره شد و پس از بررسی دسته یا خدمت پیشنهادی منتشر می‌شود."}</p>
     {saved.status === "published" && <a className="pill-button" target="_blank" rel="noreferrer" href={`/business/${saved.slug}`}>مشاهده غرفه من</a>}
+    {saved.presenceMode === "both" && <p>درخواست سایت اختصاصی هم ثبت شد؛ فعال‌سازی پس از اعلام و تأیید شرایط است.</p>}
     <h3>اولین قدم پیشنهادی</h3><p>یک عکس واقعی از کسب‌وکارتان انتخاب کنید؛ اطلاعات بیشتر را هر زمان خواستید اضافه می‌کنید.</p>
     <BusinessMediaManager plan="free" mode="first-photo" />
     <div className="onboarding-next-steps"><span>۱. یک عکس واقعی اضافه کن</span><span>۲. معرفی غرفه را کامل کن</span><span>۳. محدوده و اطلاعات تماس را دقیق‌تر کن</span></div>
   </section>;
   return <section className="onboarding-shell quick-booth-form">
-    <span className="section-kicker">ساخت رایگان غرفه</span><h2>فقط اطلاعات اصلی را وارد کنید.</h2><p>عکس و جزئیات بیشتر را هر زمان خواستید اضافه می‌کنید.</p>
+    <span className="section-kicker">ثبت کسب‌وکار</span><h2>فقط اطلاعات اصلی را وارد کنید.</h2><p>عکس و جزئیات بیشتر را هر زمان خواستید اضافه می‌کنید.</p>
+    <TenantPresencePicker mode={form.presenceMode} onChange={mode => update("presenceMode", mode)} name="registration-presence" disabled={busy} />
     <div className="form-row"><label><span>شماره همراه</span><div className="form-input"><Phone size={17} /><input inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="۰۹..." /></div></label></div>
     <div className="form-row"><label><span>رمز عبور</span><div className="form-input"><LockKeyhole size={17} /><input type="password" autoComplete="new-password" value={form.password} onChange={(e) => update("password", e.target.value)} placeholder="حداقل ۸ کاراکتر" /></div></label></div>
     <div className="form-row"><label><span>نام کسب‌وکار</span><div className="form-input"><Building2 size={17} /><input autoComplete="organization" value={form.businessName} onChange={(e) => update("businessName", e.target.value)} placeholder="مثلاً پرده‌سرای ..." /></div></label></div>
@@ -99,8 +108,8 @@ export default function BusinessOnboardingWizard() {
       <label><span>نام برندها</span><input value={form.brandNames} maxLength={420} onChange={(e) => update("brandNames", e.target.value)} placeholder="مثلاً ظریف مصور، ایزوفام" /></label>
       <label><span>نوع همکاری</span><select value={form.brandRelationship} onChange={(e) => update("brandRelationship", e.target.value as Form["brandRelationship"])}><option value="seller">فروشنده</option><option value="installer">مجری / نصاب</option><option value="representative">نمایندگی (نیازمند بررسی)</option></select></label>
     </details>
-    <p className="field-hint">با ساخت غرفه، محدوده فعالیت شما «تمام {form.city || "شهر"}» ثبت می‌شود و بعداً قابل ویرایش است.</p>
+    <p className="field-hint">با ثبت کسب‌وکار، محدوده فعالیت شما «تمام {form.city || "شهر"}» ثبت می‌شود و بعداً قابل ویرایش است.</p>
     {error && <p className="onboarding-error" role="alert">{error}</p>}
-    <button type="button" className="pill-button dark" disabled={busy} onClick={submit}>{busy ? "در حال ساخت غرفه…" : "ساخت رایگان غرفه"}<Store size={17} /></button>
+    <button type="button" className="pill-button dark" disabled={busy} onClick={submit}>{busy ? "در حال ثبت…" : form.presenceMode === "website" ? "ثبت درخواست سایت اختصاصی" : form.presenceMode === "both" ? "ساخت غرفه و ثبت درخواست سایت" : "ساخت رایگان غرفه"}<Store size={17} /></button>
   </section>;
 }

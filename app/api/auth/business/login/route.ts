@@ -1,4 +1,6 @@
 import { env } from "cloudflare:workers";
+import { readBoundedAuthJson } from "@/lib/server/auth-request";
+import { recordBusinessLoginFailure } from "@/lib/server/business-login-rate";
 import { createBusinessSession } from "@/lib/server/business-session";
 import { hashPassword, passwordNeedsRehash, verifyPassword } from "@/lib/server/password";
 import { isClientPasswordHash, verifyClientPasswordHash } from "@/lib/server/client-password-verifier";
@@ -21,7 +23,6 @@ function normalizeIranPhone(value: string) {
 
 
 const LOGIN_WINDOW_MINUTES = 15;
-const LOGIN_MAX_FAILURES = 10;
 
 async function rateLimitHash(value: string) {
   const bytes = new TextEncoder().encode(value);
@@ -68,33 +69,7 @@ async function loginRateLimitState(db: any, keyHash: string) {
   };
 }
 
-async function recordLoginFailure(db: any, keyHash: string) {
-  const current = await db.prepare(
-    "SELECT failures, window_started FROM auth_rate_limits WHERE key_hash = ? LIMIT 1"
-  ).bind(keyHash).first();
-
-  const windowStartedMs = Date.parse(String(current?.window_started || ""));
-  const stale =
-    !Number.isFinite(windowStartedMs) ||
-    Date.now() - windowStartedMs > LOGIN_WINDOW_MINUTES * 60 * 1000;
-
-  const failures = stale ? 1 : Number(current?.failures || 0) + 1;
-  const blockedUntil = failures >= LOGIN_MAX_FAILURES
-    ? new Date(Date.now() + LOGIN_WINDOW_MINUTES * 60 * 1000).toISOString()
-    : null;
-
-  await db.prepare(
-    "INSERT INTO auth_rate_limits (key_hash, failures, window_started, blocked_until, updated_at) " +
-    "VALUES (?, ?, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP) " +
-    "ON CONFLICT(key_hash) DO UPDATE SET " +
-      "failures = excluded.failures, " +
-      "window_started = CASE WHEN ? = 1 THEN CURRENT_TIMESTAMP ELSE auth_rate_limits.window_started END, " +
-      "blocked_until = excluded.blocked_until, " +
-      "updated_at = CURRENT_TIMESTAMP"
-  ).bind(keyHash, failures, blockedUntil, stale ? 1 : 0).run();
-
-  return failures;
-}
+async function recordLoginFailure(db:any,keyHash:string){return recordBusinessLoginFailure(db,keyHash);}
 
 async function clearLoginFailures(db: any, keyHash: string) {
   await db.prepare("DELETE FROM auth_rate_limits WHERE key_hash = ?").bind(keyHash).run();
@@ -102,7 +77,7 @@ async function clearLoginFailures(db: any, keyHash: string) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json().catch(() => ({}));
+    const body = await readBoundedAuthJson(request)??{};
     const phone = normalizeIranPhone(typeof body?.phone === "string" ? body.phone : "");
     const password = typeof body?.password === "string" ? body.password : "";
     const passwordVerifier = typeof body?.passwordVerifier === "string" ? body.passwordVerifier : "";

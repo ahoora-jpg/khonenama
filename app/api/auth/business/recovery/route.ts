@@ -1,9 +1,10 @@
+import { readBoundedAuthJson } from "@/lib/server/auth-request";
 import { env } from "cloudflare:workers";
 import { recoveryConfigured, requestRecovery, requestRecoveryWithoutEmail, resetPassword } from "@/lib/server/password-recovery";
 const headers = {"Cache-Control":"no-store","Referrer-Policy":"no-referrer"};
 export async function GET() { return Response.json({ok:true,available:recoveryConfigured(env)},{headers}); }
 export async function POST(request: Request) {
-  const body = await request.json().catch(()=>null);
+  const body = await readBoundedAuthJson(request);
   if (!body || typeof body !== "object") return Response.json({ok:false,error:"INVALID_REQUEST"},{status:400,headers});
   try {
     if (body.action === "reset") {

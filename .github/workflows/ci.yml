@@ -37,6 +37,16 @@ jobs:
         run: node --test tools/test-customer-safeguards.mjs tools/test-marketplace-workflows.mjs tools/test-admin-offers.mjs
       - name: Booth publication and discovery
         run: node --test tools/test-service-discovery.mjs tools/test-business-profile-seo.mjs tools/test-business-sitemap.mjs tools/test-commercial-readiness.mjs tools/test-admin-business-lifecycle.mjs
+      - name: Optional website request and tenant isolation
+        run: node --experimental-strip-types --test tools/test-tenant-presence.mjs tools/test-tenant-website-draft.mjs tools/test-quick-business-registration.mjs
+      - name: Real Chromium template picker viewport QA (fixture only)
+        run: node tools/test-tenant-template-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: khonenama-template-fixture-preview
+          path: template-preview-artifacts/*.png
+          if-no-files-found: error
       - name: Read-only public gallery browser QA
         run: node tools/test-subscription-gallery-browser.mjs
       - name: National editorial decision routes

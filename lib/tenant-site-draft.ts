@@ -41,11 +41,11 @@ export const tenantCatalogCurrencies=["TOMAN"] as const;
 export type TenantCatalogCurrency=typeof tenantCatalogCurrencies[number];
 export type TenantCatalogPrice={mode:"quote";amount:null;currency:null}|{mode:"fixed";amount:string;currency:TenantCatalogCurrency};
 export type TenantCatalogLocale={title:string;description:string;unit:string};
-export type TenantCatalogItem={id:string;kind:"product"|"service";locales:Record<TenantSiteLocale,TenantCatalogLocale>;price:TenantCatalogPrice;updatedAt:string|null;priceUpdatedAt:string|null};
+export type TenantCatalogItem={id:string;kind:"product"|"service";imageId?:string;locales:Record<TenantSiteLocale,TenantCatalogLocale>;price:TenantCatalogPrice;updatedAt:string|null;priceUpdatedAt:string|null};
 export const MAX_TENANT_GALLERY_ITEMS=6;
 export type TenantGalleryItem={id:string;alt:string};
 export const tenantMediaId=(id:unknown):id is string=>typeof id==="string"&&/^[a-f0-9]{64}$/.test(id);
-export type TenantSiteContent = { addressSlug?:string; defaultLocale: TenantSiteLocale; locales: Record<TenantSiteLocale, TenantSiteLocaleContent>; theme: TenantSiteTheme; template:TenantSiteTemplate; effect:TenantSiteEffect; contactPhone: string; catalog:TenantCatalogItem[]; gallery:TenantGalleryItem[] };
+export type TenantSiteContent = { logoId?:string; addressSlug?:string; defaultLocale: TenantSiteLocale; locales: Record<TenantSiteLocale, TenantSiteLocaleContent>; theme: TenantSiteTheme; template:TenantSiteTemplate; effect:TenantSiteEffect; contactPhone: string; catalog:TenantCatalogItem[]; gallery:TenantGalleryItem[] };
 export type TenantSiteDraft = { content: TenantSiteContent; updatedAt: string | null };
 export function isTenantSiteLocale(value: unknown): value is TenantSiteLocale {
   return value === "fa";
@@ -100,7 +100,7 @@ function normalizeCatalog(input:unknown,enabled:TenantSiteContent["locales"],all
   const items:TenantCatalogItem[]=[],ids=new Set<string>();
   for(const entry of input){
     const row=record(entry);
-    if(!row||!exactKeys(row,allowTimestamp?"id,kind,locales,price,priceUpdatedAt,updatedAt":"id,kind,locales,price")||
+    if(!row||!(exactKeys(row,allowTimestamp?"id,kind,locales,price,priceUpdatedAt,updatedAt":"id,kind,locales,price")||exactKeys(row,allowTimestamp?"id,imageId,kind,locales,price,priceUpdatedAt,updatedAt":"id,imageId,kind,locales,price"))||(row.imageId!==undefined&&!tenantMediaId(row.imageId))||
        typeof row.id!=="string"||!/^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/.test(row.id)||ids.has(row.id)||
        (row.kind!=="product"&&row.kind!=="service"))return null;
     const price=normalizeCatalogPrice(row.price),localeRow=record(row.locales);
@@ -110,7 +110,7 @@ function normalizeCatalog(input:unknown,enabled:TenantSiteContent["locales"],all
     const updatedAt=allowTimestamp?row.updatedAt:null,priceUpdatedAt=allowTimestamp?row.priceUpdatedAt:null;
     if((updatedAt!==null&&!dateIso(updatedAt))||(priceUpdatedAt!==null&&!dateIso(priceUpdatedAt)))return null;
     ids.add(row.id);
-    items.push({id:row.id,kind:row.kind,locales:{fa},price,updatedAt,priceUpdatedAt});
+    items.push({id:row.id,kind:row.kind,...(typeof row.imageId==="string"?{imageId:row.imageId}:{}),locales:{fa},price,updatedAt,priceUpdatedAt});
   }
   return items;
 }
@@ -141,11 +141,13 @@ export function normalizeTenantSiteContent(input: unknown, acceptStoredTimestamp
     const fa=normalizeLocale({name:row.name,headline:row.headline,description:row.description,services:row.services});
     return fa ? {defaultLocale:"fa",locales:{fa},theme:theme.id,template:"local",effect:"normal",contactPhone,catalog:[],gallery:[]} : null;
   }
-  const legacy=acceptStoredTimestamps&&exactKeys(row,"contactPhone,defaultLocale,locales,theme");
-  const oldGallery=acceptStoredTimestamps&&exactKeys(row,"catalog,contactPhone,defaultLocale,gallery,locales,theme");
-  const oldCatalog=acceptStoredTimestamps&&exactKeys(row,"catalog,contactPhone,defaultLocale,locales,theme");
-  const oldModern=acceptStoredTimestamps&&exactKeys(row,"catalog,contactPhone,defaultLocale,gallery,locales,template,theme");
-  if ((!legacy&&!oldCatalog&&!oldGallery&&!oldModern&&!exactKeys(row,"catalog,contactPhone,defaultLocale,effect,gallery,locales,template,theme")&&!exactKeys(row,"addressSlug,catalog,contactPhone,defaultLocale,effect,gallery,locales,template,theme")) || !isTenantSiteLocale(row.defaultLocale)) return null;
+  const {logoId,...shape}=row;
+  if(logoId!==undefined&&!tenantMediaId(logoId))return null;
+  const legacy=acceptStoredTimestamps&&exactKeys(shape,"contactPhone,defaultLocale,locales,theme");
+  const oldGallery=acceptStoredTimestamps&&exactKeys(shape,"catalog,contactPhone,defaultLocale,gallery,locales,theme");
+  const oldCatalog=acceptStoredTimestamps&&exactKeys(shape,"catalog,contactPhone,defaultLocale,locales,theme");
+  const oldModern=acceptStoredTimestamps&&exactKeys(shape,"catalog,contactPhone,defaultLocale,gallery,locales,template,theme");
+  if ((!legacy&&!oldCatalog&&!oldGallery&&!oldModern&&!exactKeys(shape,"catalog,contactPhone,defaultLocale,effect,gallery,locales,template,theme")&&!exactKeys(shape,"addressSlug,catalog,contactPhone,defaultLocale,effect,gallery,locales,template,theme")) || !isTenantSiteLocale(row.defaultLocale)) return null;
   if(row.addressSlug!==undefined && row.addressSlug!=="" && !tenantAddressSlug(row.addressSlug))return null;
   const locales=record(row.locales);
   if (!locales || !(exactKeys(locales,"fa")||(acceptStoredTimestamps&&exactKeys(locales,"en,fa")&&locales.en===null))) return null;
@@ -155,7 +157,9 @@ export function normalizeTenantSiteContent(input: unknown, acceptStoredTimestamp
   const gallery=legacy||oldCatalog?[]:normalizeTenantGallery(row.gallery);
   const template=legacy||oldCatalog||oldGallery?"local":tenantSiteTemplates.find(t=>t.id===row.template)?.id;
   const effect=legacy||oldCatalog||oldGallery||oldModern?(tenantSiteTemplates.find(t=>t.id===template)?.effect??"normal"):tenantSiteEffects.find(e=>e.id===row.effect)?.id;
-  return catalog&&gallery&&template&&effect?{...(typeof row.addressSlug==="string"?{addressSlug:row.addressSlug}:{}),defaultLocale:"fa",locales:{fa},theme:theme.id,template,effect,contactPhone,catalog,gallery}:null;
+  const refs=new Set(gallery?.map(image=>image.id));
+  if((logoId!==undefined&&!refs.has(String(logoId)))||catalog?.some(item=>item.imageId&&!refs.has(item.imageId)))return null;
+  return catalog&&gallery&&template&&effect?{...(typeof logoId==="string"?{logoId}:{}),...(typeof row.addressSlug==="string"?{addressSlug:row.addressSlug}:{}),defaultLocale:"fa",locales:{fa},theme:theme.id,template,effect,contactPhone,catalog,gallery}:null;
 }
 // Browser writes cannot assert a last-updated date. Older shapes are read-only to prevent
 // a stale client from silently deleting a catalog introduced by a newer editor.
@@ -203,8 +207,8 @@ export function tenantSiteView(content: TenantSiteContent, locale: TenantSiteLoc
     const currency="تومان";
     const priceLabel=item.price.mode==="quote"?copy.quote:!normalizeCatalogPrice(item.price)||!value.unit.trim()?copy.priceUnset:`${new Intl.NumberFormat("fa-IR",{maximumFractionDigits:0}).format(Number(item.price.amount))} ${currency} / ${value.unit}`;
     const label=(date:string|null)=>date&&dateIso(date)?new Intl.DateTimeFormat("fa-IR",{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"UTC"}).format(new Date(date))+" UTC":null;
-    return [{...value,id:item.id,kindLabel:copy[item.kind],priceLabel,updatedAt:item.updatedAt,updatedLabel:label(item.updatedAt),priceUpdatedAt:item.priceUpdatedAt,priceUpdatedLabel:label(item.priceUpdatedAt)}];
+    return [{...value,id:item.id,imageId:item.imageId,kindLabel:copy[item.kind],priceLabel,updatedAt:item.updatedAt,updatedLabel:label(item.updatedAt),priceUpdatedAt:item.priceUpdatedAt,priceUpdatedLabel:label(item.priceUpdatedAt)}];
   });
-  return { locale, dir: "rtl" as const, localized, colors:theme.colors, template:content.template, effect:content.effect, contactPhone:content.contactPhone, copy:tenantSiteCopy[locale], catalog, gallery:content.gallery };
+  return { locale, dir: "rtl" as const, localized, colors:theme.colors, template:content.template, effect:content.effect, contactPhone:content.contactPhone, copy:tenantSiteCopy[locale], catalog, logoId:content.logoId, gallery:content.gallery };
 }
 export type TenantSiteView = NonNullable<ReturnType<typeof tenantSiteView>>;

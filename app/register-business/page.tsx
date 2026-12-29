@@ -26,10 +26,10 @@ export default function RegisterBusinessPage() {
               <span className="section-kicker">ثبت کسب‌وکار</span>
               <h1>پروفایل کسب‌وکارت را بساز.</h1>
               <p>
-                در کمتر از چند دقیقه غرفه‌ات را با اطلاعات واقعی بساز. با انتخاب دسته و خدمت معتبر، غرفه همان ابتدا قابل مشاهده است.
+                غرفه رایگان خودت را بساز و مشتریان خونه‌نما پیدایت کنند. اگر وب‌سایت مستقل می‌خواهی، می‌توانی به‌جای غرفه یا در کنار آن درخواست سایت اشتراکی ثبت کنی.
               </p>
             </div>
-            <a className="text-link-arrow" href="/for-business">درباره خونه نما برای کسب‌وکارها</a>
+            <div><a className="text-link-arrow" href="/for-business">درباره خونه نما برای کسب‌وکارها</a><br/><a className="text-link-arrow" href="/for-business/subscription-website">مشاهده نمونه‌های سایت اشتراکی</a></div>
           </div>
 
           <details className="glass-panel" style={{ padding: "1rem", marginBottom: "1rem" }}>
