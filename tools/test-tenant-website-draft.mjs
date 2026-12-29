@@ -719,7 +719,7 @@ test("Separate website payment: explicit flag and tariff, exact approved reserva
 });
 
 test("Uploaded owner logo and product pictures never accept external or another tenant's references; unused bytes can be removed safely",async()=>{
- const {db,sqlite}=fixture();for(const m of ["0028_tenant_website_drafts.sql","0029_tenant_website_publications.sql","0030_tenant_website_media.sql","0031_tenant_website_lifecycle.sql"])migration(sqlite,m);
+ const {db,sqlite}=fixture();for(const m of ["0027_tenant_presence_requests.sql","0028_tenant_website_drafts.sql","0029_tenant_website_publications.sql","0030_tenant_website_media.sql","0031_tenant_website_lifecycle.sql"])migration(sqlite,m);
  const a=await saveTenantImage(db,1,png(110),"image/png"),b=await saveTenantImage(db,1,png(120),"image/png"),foreign=await saveTenantImage(db,2,png(130),"image/png");
  const site={...content(),logoId:a,catalog:[{...catalogInput("پرده"),imageId:a}],gallery:[{id:a,alt:"لوگو و محصول"}]};
  assert.ok(normalizeTenantSiteDraftInput(site));
