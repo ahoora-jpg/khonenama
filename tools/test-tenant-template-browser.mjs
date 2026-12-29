@@ -149,7 +149,38 @@ async function testOwnerEditor(){
  const dom=await run(["--dump-dom"]);
  const result=dom.match(/<pre id="result">([^<]*)<\/pre>/)?.[1]||"missing";
  console.log(result);assert.match(result,/^PASS /);
- const ownerDom=await run(["--dump-dom"],url+"?editor=1");const ownerResult=ownerDom.match(/<pre id="result">([^<]*)<\/pre>/)?.[1]||"missing";console.log(ownerResult);assert.match(ownerResult,/^PASS owner editor/);
+ // File decoding/canvas conversion uses native Chromium tasks, so unlike
+ // CSS viewport fixtures, this workflow uses real time rather than accelerated virtual time.
+ async function runOwner(){
+  const target=url+"?editor=1",profile=join(tmp,"owner-profile");
+  const child=spawn(chrome,[...args.filter(x=>!x.startsWith("--virtual-time-budget")),"--remote-debugging-port=0","--no-first-run","--user-data-dir="+profile,target]);
+  let ws;
+  const delay=ms=>new Promise(r=>setTimeout(r,ms));
+  try{
+   const endpoint=await new Promise((resolve,reject)=>{
+    let err="";const timer=setTimeout(()=>reject(Error("owner browser startup timeout: "+err.slice(-400))),15000);
+    child.stderr.on("data",chunk=>{err+=chunk;const match=err.match(/DevTools listening on ws:\/\/(127\.0\.0\.1:[0-9]+)/);if(match){clearTimeout(timer);resolve("http://"+match[1]);}});
+    child.on("error",error=>{clearTimeout(timer);reject(error);});
+    child.on("exit",code=>{clearTimeout(timer);reject(Error("owner browser exited "+code));});
+   });
+   let page;for(let i=0;i<30&&!page;i++){try{page=(await (await fetch(endpoint+"/json/list")).json()).find(p=>p.type==="page"&&p.url===target);}catch{}if(!page)await delay(200);}
+   assert.ok(page?.webSocketDebuggerUrl,"owner fixture browser page missing");
+   ws=new WebSocket(page.webSocketDebuggerUrl);
+   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("owner WebSocket timeout")),5000);ws.addEventListener("open",()=>{clearTimeout(timer);resolve();},{once:true});ws.addEventListener("error",()=>{clearTimeout(timer);reject(Error("owner WebSocket error"));},{once:true});});
+   let serial=0;
+   async function readResult(){
+    const id=++serial;
+    return new Promise((resolve,reject)=>{
+     const timer=setTimeout(()=>{ws.removeEventListener("message",receive);reject(Error("owner browser evaluation timeout"));},5000);
+     function receive(event){const value=JSON.parse(String(event.data));if(value.id!==id)return;clearTimeout(timer);ws.removeEventListener("message",receive);resolve(value.result?.result?.value??"pending");}
+     ws.addEventListener("message",receive);ws.send(JSON.stringify({id,method:"Runtime.evaluate",params:{expression:'document.getElementById("result")?.textContent || "pending"',returnByValue:true}}));
+    });
+   }
+   for(let i=0;i<100;i++){const result=await readResult();if(result!=="pending")return result;await delay(300);}
+   return "FAIL owner real-time scenario timed out";
+  }finally{ws?.close();child.kill("SIGKILL");await new Promise(r=>{if(child.exitCode!==null||child.signalCode!==null)r();else child.once("exit",r);});}
+ }
+ const ownerResult=await runOwner();console.log(ownerResult);assert.match(ownerResult,/^PASS owner editor/);
  await mkdir(artifacts,{recursive:true});
  await run(["--screenshot="+join(artifacts,"template-selection-demo.png")]);
  await run(["--screenshot="+join(artifacts,"template-mobile-demo.png")],url+"?view=mobile");
