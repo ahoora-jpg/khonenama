@@ -233,7 +233,8 @@ export function tenantDemoContent(template:TenantSiteTemplate,palette?:TenantSit
 }
 export function renderTenantDemoHtml(template:TenantSiteTemplate,palette?:TenantSiteTheme,effect?:TenantSiteEffect):string {
  const view=tenantSiteView(tenantDemoContent(template,palette,effect),"fa")!;
- return renderTenantSiteHtml(view,"",true,true,samples[template].images.map(image=>image.src));
+ // Demo-only links stay visual and inert: a srcdoc fragment otherwise resolves against the parent page.
+ return renderTenantSiteHtml(view,"",true,true,samples[template].images.map(image=>image.src)).replace(/<a\b([^>]*?)\s+href="[^"]*"([^>]*)>/gi,'<a$1$2 role="link" aria-disabled="true">');
 }
 export function tenantDemoCover(template:TenantSiteTemplate):string {
  return "/images/tenant-demos/"+template+".webp";

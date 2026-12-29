@@ -34,6 +34,12 @@ const frame=()=>document.querySelector<HTMLIFrameElement>("iframe")!;
   await until(()=>frame()?.contentDocument?.body?.classList.contains("template-"+option.id)===true,option.id);
   check(frame().getAttribute("sandbox")==="allow-same-origin","no iframe scripts or forms");
   check(frame().contentDocument!.querySelectorAll("script,form").length===0,"static preview");
+  const links=[...frame().contentDocument!.querySelectorAll<HTMLAnchorElement>("a")];
+  check(links.length>0&&links.every(link=>!link.hasAttribute("href")&&link.getAttribute("aria-disabled")==="true"),option.id+" inert sample navigation");
+  const parentUrl=location.href;
+  for(const link of links)link.click();
+  await wait();
+  check(location.href===parentUrl&&frame().contentDocument!.URL==="about:srcdoc"&&frame().contentDocument!.body.classList.contains("template-"+option.id),option.id+" stays in sample after clicking links");
   for(const mode of ["موبایل","دسکتاپ"]){
    button(mode).click();await wait();
    const doc=frame().contentDocument!,width=doc.documentElement.clientWidth;
