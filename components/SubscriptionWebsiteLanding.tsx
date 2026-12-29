@@ -1,3 +1,4 @@
+import SubscriptionDemoGallery from "@/components/SubscriptionDemoGallery";
 import type {Metadata} from "next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -25,9 +26,11 @@ export default function SubscriptionWebsiteLanding({industry}:{industry?:Industr
  <div className="glass-panel" style={{padding:"clamp(1.25rem,4vw,3rem)"}}>
  <span className="section-kicker">راهنمای سایت برای کسب‌وکارهای دکوراسیون</span><h1>{title}</h1>
  <p>{industry?.intro??"با داشتن سایت، حتی وقتی فروشگاه بسته است مشتری می‌تواند مدل‌ها، نمونه‌کارها و خدمات شما را ببیند و با شما تماس بگیرد. در مدل اشتراکی به جای پرداخت هزینه ساخت سایت از صفر، از طرح آماده استفاده می‌کنید و اطلاعات خودتان را در آن قرار می‌دهید."}</p>
+ <p><strong>صاحب سایت خودتان شوید، بدون دردسر طراحی و خرید هاست و دامنه.</strong></p><p>پس از راه‌اندازی سرویس، دیگر نیازی به پیدا کردن طراح سایت یا پرداخت هزینه سنگین طراحی ندارید. قالب دلخواهتان را انتخاب می‌کنید و سایت با نام کسب‌وکار شما آماده می‌شود. عکس‌ها، محصولات، قیمت‌ها و اطلاعاتتان را با گوشی یا کامپیوتر مدیریت خواهید کرد. میزبانی، نگهداری و پشتیبانی فنی سایت با ماست.</p>
  <p><strong>این سرویس در حال آماده‌سازی است؛ خرید، پرداخت و فعال‌سازی هنوز شروع نشده‌اند. قیمت و شرایط اشتراک پیش از عرضه اعلام می‌شود.</strong></p>
- <a className="pill-button" href="mailto:info@khonenama.ir">تماس برای اطلاع از آغاز عرضه</a>
+ <a className="pill-button dark" href="#template-gallery">مشاهده  نمونه‌های آماده</a> <a className="pill-button" href="mailto:info@khonenama.ir">تماس برای اطلاع از آغاز عرضه</a>
  </div>
+ <SubscriptionDemoGallery templates={industry?.templates}/>
  {industry?<section style={{marginBlock:24}}>{industry.sections.map(item=><article key={item.title} className="glass-panel" style={{padding:20,marginBlock:14}}><h2>{item.title}</h2><p>{item.body}</p></article>)}</section>:null}
  <section className="glass-panel" style={{padding:"clamp(1rem,3vw,2rem)",marginBlock:24}}>
  <h2>سایت با نام کسب‌وکار خودتان، بدون خرید جداگانه هاست و دامنه</h2>
