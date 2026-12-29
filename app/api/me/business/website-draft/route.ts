@@ -1,3 +1,4 @@
+import { tenantActionGate } from "@/lib/server/tenant-site-limits";
 import { getWebsiteMediaOwner } from "@/lib/server/tenant-site-media-owner";
 import { defaultSiteContent, normalizeStoredTenantSiteContent, normalizeTenantSiteDraftInput, stampTenantCatalog } from "@/lib/tenant-site-draft";
 import { readTenantSiteDraft, saveTenantSiteDraftVersion } from "@/lib/server/tenant-site-draft";
@@ -20,6 +21,7 @@ export async function PUT(request: Request) {
   const owned = await getWebsiteMediaOwner(request);
   if (!owned) return reply({ok:false,error:"OWNER_REQUIRED"},403);
   const businessId=owned.businessId;
+  const blocked=await tenantActionGate(owned,"draft-write");if(blocked)return blocked;
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return reply({ok:false,error:"INVALID_REQUEST"},400);
   const reader=request.body?.getReader();
   if (!reader) return reply({ok:false,error:"INVALID_REQUEST"},400);

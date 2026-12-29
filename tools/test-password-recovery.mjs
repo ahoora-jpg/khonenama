@@ -9,3 +9,32 @@ test('Expired links cannot change password and provider failures remove unusable
 test('Recovery rate limiting rejects sixth attempt',async()=>{const f=fixture();for(let i=0;i<5;i++)await recovery.requestRecovery(f.db,settings,'unknown@example.com','09000000000','4');await assert.rejects(recovery.requestRecovery(f.db,settings,'unknown@example.com','09000000000','4'),/TOO_MANY_ATTEMPTS/);});
 test('New free-tier verifier is salted, server-peppered, and does not accept a different verifier',async()=>{const raw='a'.repeat(64);const stored=await clientVerifier.storeClientPasswordHash(settings,raw);assert.match(stored,/^client-pbkdf2-v1\$[0-9a-f]{64}$/);assert.equal(await clientVerifier.verifyClientPasswordHash(settings,raw,stored),true);assert.equal(await clientVerifier.verifyClientPasswordHash(settings,'b'.repeat(64),stored),false);});
 
+
+test('Invalid, expired and suspended-account reset tokens fail before expensive password hashing',async()=>{
+ const f=fixture();let expensive=0;
+ const guarded=load('lib/server/password-recovery.ts',{'./password':{...passwords,hashPassword:async()=>{expensive++;throw Error("unexpected expensive hash");}},'./client-password-verifier':clientVerifier});
+ const missing='b'.repeat(64),expired='c'.repeat(64),suspended='d'.repeat(64);await guarded.ensureRecovery(f.db);
+ for(const [token,time] of [[expired,"-1 minute"],[suspended,"+15 minutes"]])f.sql.prepare("INSERT INTO password_reset_tokens(token_hash,user_id,channel,destination,expires_at) VALUES(?,'owner','email','owner@example.com',datetime('now',?))").run(await guarded.recoveryHash(token),time);
+ await assert.rejects(guarded.resetPassword(f.db,settings,missing,'new-password-123'),/RESET_EXPIRED/);
+ await assert.rejects(guarded.resetPassword(f.db,settings,expired,'new-password-123'),/RESET_EXPIRED/);
+ f.sql.exec("UPDATE users SET status='blocked' WHERE id='owner'");
+ await assert.rejects(guarded.resetPassword(f.db,settings,suspended,'new-password-123'),/RESET_EXPIRED/);
+ assert.equal(expensive,0);
+});
+test('Concurrent login failures are counted atomically while preserving 10-failure / 15-minute policy',async()=>{
+ const f=fixture(),rate=load('lib/server/business-login-rate.ts');
+ f.sql.exec("CREATE TABLE IF NOT EXISTS auth_rate_limits(key_hash TEXT PRIMARY KEY,failures INTEGER NOT NULL DEFAULT 0,window_started TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,blocked_until TEXT,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+ await Promise.all(Array.from({length:10},()=>rate.recordBusinessLoginFailure(f.db,"fixture")));
+ const row=f.sql.prepare("SELECT failures,blocked_until FROM auth_rate_limits WHERE key_hash='fixture'").get();assert.equal(row.failures,10);assert.ok(row.blocked_until);
+ f.sql.exec("UPDATE auth_rate_limits SET window_started=datetime('now','-16 minutes'),blocked_until=NULL WHERE key_hash='fixture'");
+ assert.equal(await rate.recordBusinessLoginFailure(f.db,"fixture"),1);assert.equal(f.sql.prepare("SELECT blocked_until FROM auth_rate_limits WHERE key_hash='fixture'").get().blocked_until,null);
+});
+
+test("Auth JSON parser rejects oversized request streams before parsing",async()=>{
+ // The VM loader needs the browser-compatible stream text decoder.
+ const exports={};vm.runInNewContext(ts.transpileModule(readFileSync('lib/server/auth-request.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,TextDecoder,JSON,Number});
+ const parse=exports.readBoundedAuthJson;
+ const req=body=>new Request("https://khonenama.ir/test",{method:"POST",body});
+ assert.equal((await parse(req('{"phone":"09000000000"}'))).phone,"09000000000");
+ assert.equal(await parse(req(JSON.stringify({password:"x".repeat(4096)}))),null);
+});

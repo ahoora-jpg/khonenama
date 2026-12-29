@@ -79,10 +79,14 @@ export async function resetPassword(db: any, env: any, token: string, password: 
   const clientCredential = validateClientPasswordCredential(credential?.verifier, credential?.salt, credential?.iterations);
   if (!/^[a-f0-9]{64}$/.test(token) || (!clientCredential && validatePassword(password))) throw Error("INVALID_RESET");
   await ensureRecovery(db);
+  const tokenHash=await recoveryHash(token);
+  // Avoid expensive password derivation for absent, expired, used or suspended-account tokens.
+  // Atomic batch below still rechecks the token before consuming it.
+  const eligible=await db.prepare("SELECT t.user_id FROM password_reset_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=? AND t.used_at IS NULL AND t.expires_at>CURRENT_TIMESTAMP AND u.status='active' LIMIT 1").bind(tokenHash).first();
+  if(!eligible)throw Error("RESET_EXPIRED");
   const hashed = clientCredential
     ? { hash: await storeClientPasswordHash(env, String(credential!.verifier)), salt: String(credential!.salt), iterations: Number(credential!.iterations) }
     : await hashPassword(password);
-  const tokenHash = await recoveryHash(token);
   const valid = "SELECT user_id FROM password_reset_tokens WHERE token_hash=? AND used_at IS NULL AND expires_at>CURRENT_TIMESTAMP";
   const result = await db.batch([
     db.prepare(`UPDATE users SET password_hash=?,password_salt=?,password_iterations=?,password_set_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id IN (${valid}) AND status='active'`).bind(hashed.hash,hashed.salt,hashed.iterations,tokenHash),

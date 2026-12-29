@@ -436,7 +436,7 @@ test("Media entry points scope active owner and have no external URL, public wri
   const put=readFile("../app/api/me/business/website-draft/route.ts");
   assert.match(put,/ownsTenantGallery\(owned.db,businessId,requested.gallery\)/);assert.match(put,/OWNER_REQUIRED/);
   const privateRoute=readFile("../app/api/me/business/website-media/[id]/route.ts");assert.match(privateRoute,/getWebsiteMediaOwner/);
-  assert.match(privateRoute,/tenantPrivateImageResponse\(request,\(await params\).id,getWebsiteMediaOwner\)/);
+  assert.match(privateRoute,/withTenantAction\(request,getWebsiteMediaOwner,"media-read"/);assert.match(privateRoute,/tenantPrivateImageResponse\(request,id,async\(\)=>owner\)/);
   const publicRoute=readFile("../app/sites/[slug]/fa/media/[id]/route.ts");assert.doesNotMatch(publicRoute,/export async function (POST|PUT|DELETE|PATCH)/);
   assert.doesNotMatch(readFile("../components/TenantSiteGalleryEditor.tsx"),/imagekit|r2\.dev|https?:\/\//i);
 });
@@ -662,7 +662,7 @@ test("Concurrent tabs cannot overwrite another owner draft revision",async()=>{
 test("Separate website payment: explicit flag and tariff, exact approved reservation, verified callback, idempotent term and tenant isolation",async()=>{
  const {websiteBillingResponse,verifyWebsiteCheckout,activeWebsitePaidUntil}=await import("../lib/server/tenant-site-billing.ts");
  const {db,sqlite}=fixture();sqlite.exec("ALTER TABLE businesses ADD COLUMN slug TEXT; CREATE TABLE billing_receipts(provider TEXT, reference TEXT, PRIMARY KEY(provider,reference));");
- for(const m of ["0027_tenant_presence_requests.sql","0028_tenant_website_drafts.sql","0029_tenant_website_publications.sql","0031_tenant_website_lifecycle.sql","0032_tenant_address_reservation.sql","0033_tenant_website_billing.sql"])migration(sqlite,m);
+ for(const m of ["0027_tenant_presence_requests.sql","0028_tenant_website_drafts.sql","0029_tenant_website_publications.sql","0031_tenant_website_lifecycle.sql","0032_tenant_address_reservation.sql","0033_tenant_website_billing.sql","0034_tenant_website_hardening.sql"])migration(sqlite,m);
  await saveTenantPresence(db,1,"website");await saveTenantPresence(db,2,"both");
  await saveTenantSiteDraft(db,1,{...content("Paid A"),addressSlug:"tenant-a"});
  const now=new Date(Date.now()+5000),settings={TENANT_WEBSITE_WORKFLOW:"paid",TENANT_WEBSITE_PAYMENTS:"enabled"};
@@ -714,8 +714,14 @@ test("Separate website payment: explicit flag and tariff, exact approved reserva
  assert.equal(await verifyWebsiteCheckout(db,q2.get("order"),q2.get("token"),auth,provider,now),"paid");
  assert.equal(Date.parse(await activeWebsitePaidUntil(db,1,now.toISOString())),now.getTime()+60*86400000);
  assert.equal(await resolve(db,{now:new Date(now.getTime()+61*86400000),billingRequired:true}),null);
- assert.equal((await owner(1,{action:"revoke"})).status,200);
- assert.equal(await resolve(db,{now,billingRequired:true}),null);
+ const later=new Date(now.getTime()+61*86400000),lateBill=body=>websiteBillingResponse(request(body),settings,provider,async()=>({db,businessId:1}),later);
+ const laterQuote=(await (await lateBill()).json()).quote;assert.equal(laterQuote.available,true);
+ assert.equal((await lateBill({...order,requestKey:crypto.randomUUID()})).status,201);
+ const q3=new URL(callback).searchParams;assert.equal(await verifyWebsiteCheckout(db,q3.get("order"),q3.get("token"),auth,provider,later),"paid");
+ assert.equal(Date.parse(await activeWebsitePaidUntil(db,1,later.toISOString())),later.getTime()+30*86400000);
+ assert.equal((await resolve(db,{now:later,billingRequired:true})).localized.name,"Paid edit FA");
+ assert.equal((await ownerLifecycleResponse(request({action:"revoke"}),"paid",async()=>({db,businessId:1}),later)).status,200);
+ assert.equal(await resolve(db,{now:later,billingRequired:true}),null);
 });
 
 test("Uploaded owner logo and product pictures never accept external or another tenant's references; unused bytes can be removed safely",async()=>{
@@ -741,4 +747,59 @@ test("Uploaded owner logo and product pictures never accept external or another 
  const erased={...site,gallery:[{id:b,alt:"پاک شده"}],logoId:b,catalog:[{...site.catalog[0],imageId:b}]};
  const missing=stampTenantCatalog(normalizeTenantSiteDraftInput(erased),stamped,new Date().toISOString());
  assert.equal(await saveTenantSiteDraftVersion(db,1,missing,draft.updatedAt),null);
+});
+
+test("Tenant owner limits are atomic per action and minute, cannot consume another tenant quota, and short-circuit costly work",async()=>{
+ const {consumeTenantAction,withTenantAction}=await import("../lib/server/tenant-site-limits.ts");
+ const {db,sqlite}=fixture();
+ for(const m of ["0029_tenant_website_publications.sql","0027_tenant_presence_requests.sql","0031_tenant_website_lifecycle.sql","0033_tenant_website_billing.sql","0034_tenant_website_hardening.sql"])migration(sqlite,m);
+ const now=new Date(Date.now()-120000);
+ const all=await Promise.all(Array.from({length:10},()=>consumeTenantAction(db,1,"media-upload",now)));
+ assert.equal(all.filter(Boolean).length,6);
+ assert.equal(await consumeTenantAction(db,2,"media-upload",now),true);
+ assert.equal(await consumeTenantAction(db,1,"draft-write",now),true);
+ assert.equal(await consumeTenantAction(db,1,"media-upload",new Date(now.getTime()+60000)),true);
+ assert.equal(await consumeTenantAction(db,1,"media-upload",now),false);
+ assert.equal(sqlite.prepare("SELECT count(*) n FROM tenant_website_action_limits").get().n,3);
+ let executed=0;const owner=async()=>({db,businessId:1}),req=new Request("https://khonenama.ir/api/test",{method:"POST"}),handler=async()=>{executed++;return Response.json({ok:true});};
+ for(let i=0;i<6;i++)assert.equal((await withTenantAction(req,owner,"media-upload",handler)).status,200);
+ const limited=await withTenantAction(req,owner,"media-upload",handler);assert.equal(limited.status,429);assert.equal(limited.headers.get("retry-after"),"60");assert.equal(executed,6);
+ assert.equal((await withTenantAction(req,async()=>null,"media-upload",handler)).status,403);assert.equal(executed,6);
+});
+test("Only provisional expired reservations without orders or entitlements release; review and owner content remain",async()=>{
+ const {releaseStaleTenantReservation}=await import("../lib/server/tenant-site-reservation.ts");
+ const {db,sqlite}=fixture();sqlite.exec("ALTER TABLE businesses ADD COLUMN slug TEXT");
+ for(const m of ["0027_tenant_presence_requests.sql","0028_tenant_website_drafts.sql","0029_tenant_website_publications.sql","0031_tenant_website_lifecycle.sql","0032_tenant_address_reservation.sql","0033_tenant_website_billing.sql","0034_tenant_website_hardening.sql"])migration(sqlite,m);
+ const old="2026-12-01T00:00:00.000Z",expires="2026-12-08T00:00:00.000Z",now=new Date("2026-12-29T08:00:10.000Z");
+ await saveTenantPresence(db,1,"website");await saveTenantPresence(db,2,"website");await saveTenantSiteDraft(db,1,{...content("Private A"),addressSlug:"tenant-a"});await saveTenantSiteDraft(db,2,{...content("Private B"),addressSlug:"tenant-b"});
+ const review=sqlite.prepare("INSERT INTO tenant_website_reviews(business_id,revision,snapshot_json,draft_updated_at,owner_approved_at,status,slug) VALUES(?,?,?,?,?,?,?)");
+ review.run(1,"a".repeat(64),JSON.stringify(content("A")),old,old,"pending","tenant-a");
+ await releaseStaleTenantReservation(db,2,"tenant-a","paid",now);
+ assert.equal(sqlite.prepare("SELECT status FROM tenant_website_reviews WHERE business_id=1").get().status,"withdrawn");
+ sqlite.exec("UPDATE tenant_website_reviews SET status='approved' WHERE business_id=1");grant(sqlite,1,"tenant-a",content("A"),old,old,expires);
+ await releaseStaleTenantReservation(db,2,"tenant-a","paid",now);
+ assert.equal(sqlite.prepare("SELECT count(*) n FROM tenant_website_publications WHERE business_id=1").get().n,0);
+ assert.equal(sqlite.prepare("SELECT status FROM tenant_website_reviews WHERE business_id=1").get().status,"withdrawn");
+ assert.equal((await read(db,1,defaultSiteContent("نام"))).content.addressSlug,"tenant-a");
+ review.run(2,"b".repeat(64),JSON.stringify(content("B")),old,old,"approved","tenant-b");grant(sqlite,2,"tenant-b",content("B"),old,old,expires);
+ sqlite.prepare("INSERT INTO tenant_website_orders(id,business_id,slug,revision,request_key,amount_toman,duration_days,callback_hash,provider,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run("order-b",2,"tenant-b","b".repeat(64),"request-b",100,30,"hash","zarinpal","created",old);
+ await releaseStaleTenantReservation(db,1,"tenant-b","paid",now);
+ assert.equal(sqlite.prepare("SELECT count(*) n FROM tenant_website_publications WHERE business_id=2").get().n,1);
+ assert.equal(sqlite.prepare("SELECT count(*) n FROM tenant_website_orders").get().n,1);
+ assert.equal((await read(db,2,defaultSiteContent("نام"))).content.addressSlug,"tenant-b");
+});
+
+test("Pending provider verification is coalesced without reflecting a false success or losing the retry",async()=>{
+ const {verifyWebsiteCheckout,activeWebsitePaidUntil}=await import("../lib/server/tenant-site-billing.ts");
+ const {db,sqlite}=fixture();sqlite.exec("CREATE TABLE billing_receipts(provider TEXT, reference TEXT, PRIMARY KEY(provider,reference));");
+ for(const m of ["0027_tenant_presence_requests.sql","0029_tenant_website_publications.sql","0031_tenant_website_lifecycle.sql","0033_tenant_website_billing.sql","0034_tenant_website_hardening.sql"])migration(sqlite,m);
+ const order=crypto.randomUUID(),token="a".repeat(64),authority="A"+"b".repeat(35),now=new Date(),hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token))),b=>b.toString(16).padStart(2,"0")).join("");
+ sqlite.prepare("INSERT INTO tenant_website_orders(id,business_id,slug,revision,request_key,amount_toman,duration_days,callback_hash,provider,status,authority,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").run(order,1,"tenant-a","a".repeat(64),crypto.randomUUID(),100,30,hash,"zarinpal","redirected",authority,now.toISOString());
+ let calls=0;const provider={code:"zarinpal",verify:async()=>{calls++;return calls===1?{verified:false}:{verified:true,reference:"991123",code:"100"};}};
+ assert.equal(await verifyWebsiteCheckout(db,order,token,authority,provider,now),"pending");
+ assert.equal(await verifyWebsiteCheckout(db,order,token,authority,provider,new Date(now.getTime()+1000)),"pending");assert.equal(calls,1);
+ assert.equal(await activeWebsitePaidUntil(db,1,now.toISOString()),null);
+ const retry=new Date(now.getTime()+11000);
+ assert.equal(await verifyWebsiteCheckout(db,order,token,authority,provider,retry),"paid");assert.equal(calls,2);
+ assert.equal(Date.parse(await activeWebsitePaidUntil(db,1,retry.toISOString())),retry.getTime()+30*86400000);
 });
